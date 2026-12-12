@@ -1,5 +1,5 @@
 import type { AuthProviders, Category, DataSource, Institution, Integration, IntegrationKey, JobRun, Me } from "@thasset/shared";
-import { canSignUp } from "@/libs/mode";
+import { canSignUp, isDemoUser } from "@/libs/mode";
 import { ActionForm } from "@/components/ActionForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -42,6 +42,8 @@ export async function SettingsContainer() {
   // the admin: also the server-wide sections (data sources, keys, Google sign-in, job history, banks)
   const admin = me.isAdmin;
   const member = !me.isGuest;
+  // the shared demo account: no password change, Google link or delete (the API refuses them too)
+  const demo = isDemoUser(me.username);
   const none = <T,>() => Promise.resolve([] as T[]);
   const [inst, cats, runs, sources, integrations] = await Promise.all([
     admin ? api.get<Institution[]>(API.INSTITUTIONS.ROOT) : none<Institution>(),
@@ -72,12 +74,14 @@ export async function SettingsContainer() {
                 {me.email ? <div>{t.user.email} <span className="font-medium">{me.email}</span>{!me.username && me.isAdmin ? <span className="chip ml-2">{t.user.admin}</span> : null}</div> : null}
                 {me.google ? <div className="text-pos">✓ {t.user.googleLinked}</div> : null}
               </dl>
-              {!me.google && googleReady ? (
+              {demo ? <p className="text-sm text-ink-2">{t.user.demoNote}</p> : null}
+              {!demo && !me.google && googleReady ? (
                 <div className="mb-4">
                   <GoogleButton label={t.user.linkGoogle} />
                   <p className="mt-1 hint">{t.user.linkGoogleHint}</p>
                 </div>
               ) : null}
+              {demo ? null : <>
               {me.hasPassword ? null : <p className="mb-2 text-sm font-medium">{t.user.setPassword}<span className="block hint font-normal">{t.user.setPasswordHint}</span></p>}
               <ActionForm action={changePassword} className="space-y-3">
                 {me.hasPassword ? <Field label={t.user.current}><Input className="input" type="password" name="current" autoComplete="current-password" required /></Field> : null}
@@ -85,9 +89,10 @@ export async function SettingsContainer() {
                 <Field label={t.user.confirmNew}><Input className="input" type="password" name="confirm" autoComplete="new-password" minLength={8} maxLength={128} required /></Field>
                 <div className="form-actions"><SubmitButton>{t.user.change}</SubmitButton></div>
               </ActionForm>
+              </>}
             </>
           )}
-          <details className="mt-4 border-t border-line pt-3">
+          {demo ? null : <details className="mt-4 border-t border-line pt-3">
             <summary className="text-sm text-neg">{t.user.deleteTitle}</summary>
             <ActionForm action={deleteAccount} resetOnSuccess={false} className="mt-3 space-y-3">
               <p className="text-sm text-ink-2">{t.user.deleteNote}</p>
@@ -95,7 +100,7 @@ export async function SettingsContainer() {
               <Field label={t.user.typeWord(deleteWord)}><Input className="input" name="confirm" autoComplete="off" placeholder={deleteWord} required /></Field>
               <div className="form-actions"><SubmitButton variant="danger">{t.user.deleteForever}</SubmitButton></div>
             </ActionForm>
-          </details>
+          </details>}
         </Section>
 
         {admin ? <>

@@ -7,6 +7,7 @@ export const settingsMessages = defineMessages({
     title: "ตั้งค่า", backup: "ดาวน์โหลดข้อมูลสำรอง (JSON)",
     user: {
       title: "บัญชีผู้ใช้",
+      demoNote: "นี่คือบัญชีทดลองใช้ที่ทุกคนใช้ร่วมกัน · ลองเพิ่ม แก้ไข หรือลบข้อมูลได้ตามสบาย แต่เปลี่ยนรหัสผ่านหรือลบบัญชีไม่ได้",
       guestNote: "คุณกำลังใช้งานแบบไม่สมัคร · ข้อมูลผูกกับเบราว์เซอร์นี้เท่านั้น ถ้าล้างคุกกี้หรือไม่ได้เข้าใช้ 90 วัน ข้อมูลจะหายไป",
       register: "สมัครสมาชิกเพื่อเก็บข้อมูลถาวร", username: "ชื่อผู้ใช้", admin: "แอดมิน",
       current: "รหัสผ่านปัจจุบัน", newPassword: "รหัสผ่านใหม่", confirmNew: "ยืนยันรหัสผ่านใหม่", change: "เปลี่ยนรหัสผ่าน",
@@ -47,6 +48,7 @@ export const settingsMessages = defineMessages({
     title: "Settings", backup: "Download backup (JSON)",
     user: {
       title: "Account",
+      demoNote: "This is a shared demo account · feel free to add, edit or delete data, but its password and the account itself can't be changed.",
       guestNote: "You're using thasset without an account · your data is tied to this browser only and will be lost if you clear cookies or don't visit for 90 days.",
       register: "Sign up to keep your data", username: "Username", admin: "Admin",
       current: "Current password", newPassword: "New password", confirmNew: "Confirm new password", change: "Change password",

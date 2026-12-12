@@ -18,6 +18,10 @@ export const env = {
   get clientSharedSecret() { return process.env.CLIENT_SHARED_SECRET || ""; },
   /** ADMIN_ONLY_LOGIN=true: no sign-up; only admins sign in (password, or a Google id already linked to an admin). Guests still work. */
   get adminOnlyLogin() { return process.env.ADMIN_ONLY_LOGIN === "true"; },
+  /** DEMO_USERNAME: a shared demo account that may sign in with a password even when ADMIN_ONLY_LOGIN is on;
+   *  its password, Google link and the account itself can't be changed by whoever is signed in. */
+  get demoUsername() { return (process.env.DEMO_USERNAME || "").trim().toLowerCase(); },
+  isDemo(username: string | null | undefined) { return Boolean(this.demoUsername) && username === this.demoUsername; },
   get guestOnly() { return process.env.GUEST_ONLY === "true"; },
   /** Guest accounts unused this many days are deleted with their data. */
   get guestTtlDays() { return Number(process.env.GUEST_TTL_DAYS) || 90; },

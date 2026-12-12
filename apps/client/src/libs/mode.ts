@@ -10,6 +10,12 @@ export function adminOnlyLogin(): boolean {
   return process.env.ADMIN_ONLY_LOGIN === "true";
 }
 
+/** DEMO_USERNAME (same as the API's): the shared demo account, which can't change its password, link Google or be deleted. */
+export function isDemoUser(username: string | null | undefined): boolean {
+  const demo = (process.env.DEMO_USERNAME || "").trim().toLowerCase();
+  return Boolean(demo) && username === demo;
+}
+
 /** Whether visitors may create an account. */
 export function canSignUp(): boolean {
   return !guestOnly() && !adminOnlyLogin();

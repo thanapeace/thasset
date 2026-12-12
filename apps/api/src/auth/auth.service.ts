@@ -109,6 +109,7 @@ export class AuthService implements OnApplicationBootstrap {
    * Accounts are matched only on Google's `sub`, never on email.
    */
   async googleSignIn(current: SessionUser | undefined, b: GoogleSignIn): Promise<LoginResponse> {
+    if (current) this.notDemo(current); // no linking a Google account to the shared demo account
     const cfg = await this.googleConfig();
     if (!cfg) throw new BadRequestException(tr("ยังไม่ได้ตั้งค่าการเข้าสู่ระบบด้วย Google", "Google sign-in isn't set up"));
     const failed = () => new UnauthorizedException(tr("เข้าสู่ระบบด้วย Google ไม่สำเร็จ", "Google sign-in failed"));
@@ -202,12 +203,13 @@ export class AuthService implements OnApplicationBootstrap {
     // hash even on unknown users so timing doesn't reveal which usernames exist
     const ok = await verifyHash(password.slice(0, MAX_PASSWORD), u?.passwordHash ?? (await this.dummyHash()));
     // admin-only sign-in: a non-admin gets the same answer as a wrong password (no hint which accounts exist)
-    if (!u || !ok || (env.adminOnlyLogin && !u.isAdmin)) throw new UnauthorizedException(tr("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "Incorrect username or password"));
+    if (!u || !ok || (env.adminOnlyLogin && !u.isAdmin && !env.isDemo(u.username))) throw new UnauthorizedException(tr("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง", "Incorrect username or password"));
     return this.issue(u);
   }
 
   /** Change password; other devices are signed out. */
   async changePassword(user: SessionUser, current: string, next: string): Promise<LoginResponse> {
+    this.notDemo(user);
     if (user.isGuest) throw new BadRequestException(tr("สมัครสมาชิกก่อนจึงจะตั้งรหัสผ่านได้", "Sign up before setting a password"));
     const [u] = await this.db.select().from(users).where(eq(users.id, user.id));
     // a Google-only account sets its first password without a current one
@@ -224,12 +226,18 @@ export class AuthService implements OnApplicationBootstrap {
 
   /** Delete the account and every row it owns (FK cascade). Registered users confirm with their password. */
   async deleteAccount(user: SessionUser, password: string) {
+    this.notDemo(user);
     if (user.hasPassword) {
       const [u] = await this.db.select().from(users).where(eq(users.id, user.id));
       if (!u || !(await verifyHash(password.slice(0, MAX_PASSWORD), u.passwordHash))) throw new BadRequestException(tr("รหัสผ่านไม่ถูกต้อง", "Incorrect password"));
     }
     await this.db.delete(users).where(eq(users.id, user.id));
     this.cache.delete(user.id);
+  }
+
+  /** The shared demo account (DEMO_USERNAME) stays usable for the next visitor. */
+  private notDemo(user: SessionUser) {
+    if (env.isDemo(user.username)) throw new ForbiddenException(tr("บัญชีทดลองใช้เปลี่ยนรหัสผ่าน เชื่อม Google หรือลบไม่ได้", "The demo account's password, Google link and account can't be changed"));
   }
 
   /** Guests not seen for `days` days are removed with their data. */
