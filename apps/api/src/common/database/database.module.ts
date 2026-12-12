@@ -2,6 +2,7 @@ import { Global, Inject, Logger, Module, type OnApplicationShutdown, type OnModu
 import { getDb, type DB } from "@thasset/db";
 import { migrateAndSeed } from "@thasset/db/migrator";
 import { env } from "@/common/configs/configuration";
+import { writeBundledMigrations } from "./bundled-migrations";
 
 /** Injection token for the Drizzle client: `@Inject(DATABASE) private readonly db: DB`. */
 export const DATABASE = Symbol("DATABASE");
@@ -18,8 +19,10 @@ export class DatabaseModule implements OnModuleInit, OnApplicationShutdown {
 
   async onModuleInit() {
     if (!env.migrateOnStart) return;
-    this.logger.log(`applying migrations from ${env.migrationsDir}`);
-    await migrateAndSeed(this.db, env.migrationsDir);
+    // Vercel ships only dist/main.js, so use the migrations built into the bundle
+    const dir = process.env.VERCEL && !process.env.MIGRATIONS_DIR ? writeBundledMigrations() : env.migrationsDir;
+    this.logger.log(`applying migrations from ${dir}`);
+    await migrateAndSeed(this.db, dir);
     this.logger.log("migrations + seed done");
   }
 

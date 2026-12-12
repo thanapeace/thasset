@@ -17,13 +17,16 @@ async function bootstrap() {
   app.setGlobalPrefix("v1", { exclude: ["health"] });
   app.enableShutdownHooks();
 
-  const doc = new DocumentBuilder()
-    .setTitle("thasset API")
-    .setDescription("Personal finance REST API. Every /v1 route needs `Authorization: Bearer <token>` from POST /v1/auth/login, /register or /guest.")
-    .setVersion("1.0")
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup("swagger", app, SwaggerModule.createDocument(app, doc));
+  // docs at /swagger; not on Vercel, where the API is internal and its UI files aren't in the bundle
+  if (!process.env.VERCEL) {
+    const doc = new DocumentBuilder()
+      .setTitle("thasset API")
+      .setDescription("Personal finance REST API. Every /v1 route needs `Authorization: Bearer <token>` from POST /v1/auth/login, /register or /guest.")
+      .setVersion("1.0")
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup("swagger", app, SwaggerModule.createDocument(app, doc));
+  }
 
   await app.listen(env.port, env.host);
   new Logger("Bootstrap").log(`API running on http://${env.host}:${env.port} (docs: /swagger)`);

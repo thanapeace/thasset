@@ -11,6 +11,9 @@ coverage
 .env
 .env.*
 !.env.example
+# same files without the leading dot (easier to see in Finder)
+/env
+/env.*
 
 # local tool settings
 .claude/
