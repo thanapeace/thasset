@@ -1,0 +1,244 @@
+import { type DB, exchangeRates, fxRates, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, USER_SETTING } from "@thasset/db";
+import { fetchAllSecFunds, fetchSecDividends, fetchBotFx, fetchFxToThb, fetchGoogleQuote, fetchPriceSheet, fetchSecNav, fetchUsSymbols, type PriceSheet, type SecKey } from "@thasset/market";
+
+/**
+ * SEC Open API keys, primary first. Env (SEC_API_KEY / SEC_API_KEY_SECONDARY) wins over the
+ * keys saved from the Settings page.
+ */
+export async function secKeys(db: DB): Promise<string[]> {
+  const envKeys = [process.env.SEC_API_KEY, process.env.SEC_API_KEY_SECONDARY].filter((k): k is string => Boolean(k));
+  if (envKeys.length) return envKeys;
+  const s = await getSettings(db, [SETTING.SEC_API_KEY, SETTING.SEC_API_KEY_SECONDARY]);
+  return [s[SETTING.SEC_API_KEY], s[SETTING.SEC_API_KEY_SECONDARY]].filter((k): k is string => Boolean(k));
+}
+
+/** BOT API token for exchange rates (env BOT_API_TOKEN, else Settings). Deposit rates come from the Excel import. */
+export async function botConfig(db: DB): Promise<{ token: string | null }> {
+  const token = process.env.BOT_API_TOKEN || (await getSettings(db, [SETTING.BOT_API_TOKEN]))[SETTING.BOT_API_TOKEN] || null;
+  return { token };
+}
+
+const { and, eq, isNull, ne } = orm;
+
+export interface JobResult {
+  ok: boolean;
+  updated: number;
+  failed: { name: string; error: string }[];
+  message: string;
+}
+
+function today() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+}
+
+/** userId: who pressed the button; omitted for scheduled runs. */
+async function log(db: DB, job: string, r: JobResult, userId?: number) {
+  await db.insert(jobRuns).values({ job, userId, ok: r.ok, message: r.message, details: { failed: r.failed, updated: r.updated } });
+}
+
+/** The user's published price sheet; null when none is set. Errors propagate (caller decides). */
+export async function loadPriceSheet(db: DB, userId: number): Promise<PriceSheet | null> {
+  const link = await getUserSetting(db, userId, USER_SETTING.PRICE_SHEET_URL);
+  return link ? fetchPriceSheet(link) : null;
+}
+
+/**
+ * Refresh one holding's price: Google Sheet (falls back to the Google Finance page when the
+ * ticker isn't in the sheet), Google Finance page, or SEC. Manual holdings are skipped.
+ * `sheet`: the user's sheet if already loaded (undefined = load it here when needed).
+ */
+export async function refreshHolding(db: DB, id: number, secKey?: SecKey, sheet?: PriceSheet | null): Promise<{ price: number; date: string }> {
+  const [h] = await db.select().from(holdings).where(eq(holdings.id, id));
+  if (!h) throw new Error("ไม่พบรายการ");
+  let price: number;
+  let date = today();
+  let currency = h.currency;
+  if (h.priceSource === "sheet") {
+    if (!h.googleTicker) throw new Error("ยังไม่ได้ใส่ Google ticker");
+    const s = sheet === undefined ? await loadPriceSheet(db, h.userId) : sheet;
+    const q = s?.get(h.googleTicker.toUpperCase()) ?? (await fetchGoogleQuote(h.googleTicker));
+    price = q.price;
+    currency = q.currency ?? h.currency;
+  } else if (h.priceSource === "google") {
+    if (!h.googleTicker) throw new Error("ยังไม่ได้ใส่ Google ticker");
+    const q = await fetchGoogleQuote(h.googleTicker);
+    price = q.price;
+    currency = q.currency ?? h.currency;
+  } else if (h.priceSource === "sec") {
+    const keys = secKey ?? (await secKeys(db));
+    if (!keys.length) throw new Error("ยังไม่ได้เชื่อมต่อ ก.ล.ต.");
+    if (!h.secProjId) throw new Error("ยังไม่ได้เลือกกองทุนจาก ก.ล.ต.");
+    const nav = await fetchSecNav(h.secProjId, keys, h.secFundClass);
+    price = nav.nav;
+    date = nav.navDate;
+    currency = "THB";
+  } else {
+    throw new Error("รายการนี้ใช้ราคากรอกเอง");
+  }
+  await db.insert(prices)
+    .values({ holdingId: h.id, date, price: String(price), currency, source: h.priceSource })
+    .onConflictDoUpdate({ target: [prices.holdingId, prices.date], set: { price: String(price), currency, fetchedAt: new Date() } });
+  if (currency !== h.currency) await db.update(holdings).set({ currency }).where(eq(holdings.id, h.id));
+  return { price, date };
+}
+
+/** Every user's holdings (scheduled run), or only `userId`'s (their "refresh all" button). */
+export async function refreshAllPrices(db: DB, userId?: number): Promise<JobResult> {
+  const mine = userId === undefined ? undefined : eq(holdings.userId, userId);
+  const list = await db.select().from(holdings).where(and(eq(holdings.archived, false), ne(holdings.priceSource, "manual"), mine));
+  const failed: JobResult["failed"] = [];
+  let updated = 0;
+  const keys = await secKeys(db);
+  // each user's sheet, fetched once per run (only for users with sheet-priced holdings)
+  const sheets = new Map<number, PriceSheet | null>();
+  for (const uid of new Set(list.filter((h) => h.priceSource === "sheet").map((h) => h.userId))) {
+    try {
+      sheets.set(uid, await loadPriceSheet(db, uid));
+    } catch (e) {
+      sheets.set(uid, null); // fall back to Google Finance pages
+      failed.push({ name: "Google Sheet", error: (e as Error).message });
+    }
+  }
+  for (const h of list) {
+    try {
+      await refreshHolding(db, h.id, keys, sheets.get(h.userId) ?? null);
+      updated++;
+    } catch (e) {
+      failed.push({ name: h.name, error: (e as Error).message });
+    }
+    // sheet lookups hit no external site; be polite to the others
+    if (!(h.priceSource === "sheet" && sheets.get(h.userId)?.has(h.googleTicker?.toUpperCase() ?? ""))) await new Promise((r) => setTimeout(r, 600));
+  }
+  // dividends for SEC-priced funds, once per fund (a failure here doesn't fail the price run)
+  if (keys.length) {
+    for (const projId of new Set(list.filter((h) => h.priceSource === "sec" && h.secProjId).map((h) => h.secProjId!))) {
+      try {
+        await saveSecDividends(db, projId, await fetchSecDividends(projId, keys));
+      } catch (e) {
+        failed.push({ name: `ปันผล ${projId}`, error: (e as Error).message });
+      }
+    }
+  }
+  // FX for every non-THB currency in use: Bank of Thailand first (published business days),
+  // then the user's sheet, then Google Finance
+  const currencies = [...new Set((await db.select({ c: holdings.currency }).from(holdings).where(mine)).map((x) => x.c))].filter((c) => c !== "THB");
+  const bot = currencies.length ? await refreshBotFx(db).catch(() => null) : null;
+  for (const c of currencies) {
+    try {
+      if (bot?.ok && (await latestBotFx(db, c))) continue;
+      const fromSheet = [...sheets.values()].find((s) => s?.has(`${c}-THB`))?.get(`${c}-THB`)?.price;
+      const rate = fromSheet ?? (await fetchFxToThb(c));
+      const source = fromSheet ? "sheet" : "google";
+      await db.insert(fxRates).values({ currency: c, date: today(), rate: String(rate), source })
+        .onConflictDoUpdate({ target: [fxRates.currency, fxRates.date], set: { rate: String(rate), source } });
+    } catch (e) {
+      failed.push({ name: `FX ${c}`, error: (e as Error).message });
+    }
+  }
+  const r: JobResult = {
+    ok: failed.length === 0,
+    updated,
+    failed,
+    message: `อัปเดตราคา ${updated}/${list.length} รายการ${failed.length ? `, ล้มเหลว ${failed.length}` : ""}`,
+  };
+  await log(db, "prices", r, userId);
+  return r;
+}
+
+/** Refreshes the shared US stock / ETF list for ticker search (whole list, or nothing on failure). */
+export async function refreshUsSymbols(db: DB, userId?: number): Promise<JobResult> {
+  let r: JobResult;
+  try {
+    const list = await fetchUsSymbols();
+    const started = new Date();
+    for (let i = 0; i < list.length; i += 1000) {
+      await db.insert(symbols).values(list.slice(i, i + 1000).map((s) => ({ ...s, updatedAt: started })))
+        .onConflictDoUpdate({
+          target: [symbols.symbol, symbols.exchange],
+          set: { name: orm.sql`excluded.name`, etf: orm.sql`excluded.etf`, updatedAt: started },
+        });
+    }
+    // delisted: not in today's files
+    const gone = await db.delete(symbols).where(orm.lt(symbols.updatedAt, started)).returning({ id: symbols.id });
+    r = { ok: true, updated: list.length, failed: [], message: `หุ้น/ETF สหรัฐ ${list.length.toLocaleString()} รายการ${gone.length ? ` (ลบ ${gone.length})` : ""}` };
+  } catch (e) {
+    r = { ok: false, updated: 0, failed: [], message: `ดึงรายชื่อหุ้นสหรัฐไม่สำเร็จ: ${(e as Error).message}` };
+  }
+  await log(db, "us-symbols", r, userId);
+  return r;
+}
+
+/** A BOT mid rate for `currency` from the last 7 days, or null. */
+async function latestBotFx(db: DB, currency: string): Promise<boolean> {
+  const since = new Date(Date.now() - 7 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+  const [row] = await db.select({ id: exchangeRates.id }).from(exchangeRates)
+    .where(and(eq(exchangeRates.currency, currency), orm.gte(exchangeRates.date, since), orm.isNotNull(exchangeRates.mid))).limit(1);
+  return Boolean(row);
+}
+
+/**
+ * Bank of Thailand daily average exchange rates for the last 10 days (every currency), saved to
+ * exchange_rates; the mid rate also goes to fx_rates (source "bot") for valuing holdings.
+ */
+export async function refreshBotFx(db: DB, userId?: number): Promise<JobResult> {
+  // the Exchange Rates plan may be on another portal app with its own key: BOT_FX_TOKEN, else the shared token
+  const token = process.env.BOT_FX_TOKEN || (await botConfig(db)).token;
+  if (!token) return { ok: false, updated: 0, failed: [], message: "BOT exchange rates: no BOT_API_TOKEN" };
+  const end = today();
+  const start = new Date(Date.now() - 10 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+  let r: JobResult;
+  try {
+    const rows = await fetchBotFx(token, start, end);
+    const s = (n: number | null) => (n === null ? null : String(n));
+    for (const x of rows) {
+      const v = { nameTh: x.nameTh, nameEn: x.nameEn, buyingSight: s(x.buyingSight), buyingTransfer: s(x.buyingTransfer), selling: s(x.selling), mid: s(x.mid), updatedAt: new Date() };
+      await db.insert(exchangeRates).values({ date: x.date, currency: x.currency, ...v })
+        .onConflictDoUpdate({ target: [exchangeRates.currency, exchangeRates.date], set: v });
+      if (x.mid !== null) {
+        await db.insert(fxRates).values({ currency: x.currency, date: x.date, rate: String(x.mid), source: "bot" })
+          .onConflictDoUpdate({ target: [fxRates.currency, fxRates.date], set: { rate: String(x.mid), source: "bot" } });
+      }
+    }
+    const days = new Set(rows.map((x) => x.date)).size;
+    r = { ok: true, updated: rows.length, failed: [], message: `อัตราแลกเปลี่ยน ธปท. ${rows.length} รายการ (${days} วัน)` };
+  } catch (e) {
+    r = { ok: false, updated: 0, failed: [{ name: "BOT FX", error: (e as Error).message }], message: (e as Error).message };
+  }
+  await log(db, "bot-fx", r, userId);
+  return r;
+}
+
+/** SEC Thailand open-fund list → sec_funds (for typo-tolerant fund search); stale rows removed. */
+export async function refreshSecFunds(db: DB, userId?: number): Promise<JobResult> {
+  const keys = await secKeys(db);
+  if (!keys.length) return { ok: false, updated: 0, failed: [], message: "SEC funds: no SEC_API_KEY" };
+  let r: JobResult;
+  try {
+    const started = new Date();
+    const funds = await fetchAllSecFunds(keys);
+    for (let i = 0; i < funds.length; i += 500) {
+      const chunk = funds.slice(i, i + 500).map((f) => ({
+        projId: f.projId, fundClass: f.fundClass ?? "", abbr: f.abbr, nameTh: f.nameTh, nameEn: f.nameEn,
+        company: f.company, status: f.status, profile: f.profile ?? null, updatedAt: new Date(),
+      }));
+      await db.insert(secFunds).values(chunk).onConflictDoUpdate({
+        target: [secFunds.projId, secFunds.fundClass],
+        set: { abbr: orm.sql`excluded.abbr`, nameTh: orm.sql`excluded.name_th`, nameEn: orm.sql`excluded.name_en`, company: orm.sql`excluded.company`, status: orm.sql`excluded.status`, profile: orm.sql`excluded.profile`, updatedAt: orm.sql`excluded.updated_at` },
+      });
+    }
+    await db.delete(secFunds).where(orm.lt(secFunds.updatedAt, started));
+    r = { ok: true, updated: funds.length, failed: [], message: `กองทุน ก.ล.ต. ${funds.length} รายการ` };
+  } catch (e) {
+    r = { ok: false, updated: 0, failed: [{ name: "SEC funds", error: (e as Error).message }], message: (e as Error).message };
+  }
+  await log(db, "sec-funds", r, userId);
+  return r;
+}
+
+async function saveSecDividends(db: DB, projId: string, rows: Awaited<ReturnType<typeof fetchSecDividends>>) {
+  for (const d of rows) {
+    const v = { bookCloseDate: d.bookCloseDate, perUnit: String(d.perUnit) };
+    await db.insert(secDividends).values({ projId, fundClass: d.fundClass, payDate: d.payDate, ...v })
+      .onConflictDoUpdate({ target: [secDividends.projId, secDividends.fundClass, secDividends.payDate], set: v });
+  }
+}

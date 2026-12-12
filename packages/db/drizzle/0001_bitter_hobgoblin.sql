@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" DROP COLUMN "account_no_last4";

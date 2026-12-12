@@ -1,0 +1,24 @@
+{
+  "name": "thasset",
+  "private": true,
+  "packageManager": "pnpm@11.1.3",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev --filter=@thasset/api --filter=@thasset/client",
+    "dev:api": "turbo run dev --filter=@thasset/api",
+    "dev:client": "turbo run dev --filter=@thasset/client",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "check-types": "turbo run check-types",
+    "db:generate": "pnpm --filter @thasset/db generate",
+    "db:migrate": "pnpm --filter @thasset/db migrate",
+    "db:seed": "pnpm --filter @thasset/db seed",
+    "docker:up": "docker compose up -d --build --remove-orphans",
+    "docker:api": "docker compose up -d --build db api",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3"
+  }
+}

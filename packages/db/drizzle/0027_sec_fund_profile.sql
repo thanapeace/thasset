@@ -1,0 +1,1 @@
+ALTER TABLE "sec_funds" ADD COLUMN "profile" jsonb;

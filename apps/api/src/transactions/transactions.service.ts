@@ -1,0 +1,139 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { num as toNum } from "@thasset/core";
+import { accounts, categories, creditCards, orm, transactions, type DB } from "@thasset/db";
+import { CategoriesService } from "@/categories/categories.service";
+import { DATABASE } from "@/common/database/database.module";
+import { type Body, fail, num, optInt, optStr, str } from "@/common/utils/body";
+import { monthRange } from "@/common/utils/date";
+import { found, ownedOr404 } from "@/common/utils/owner";
+import { tr } from "@/common/i18n/locale";
+
+const { and, desc, eq, gte, lt, or, sql, sum } = orm;
+const KINDS = ["income", "expense", "transfer", "card_payment"] as const;
+
+export function assertMonth(month: string | undefined): string {
+  if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(tr("month ต้องเป็นรูปแบบ YYYY-MM", "month must be in YYYY-MM format"));
+  return month;
+}
+
+@Injectable()
+export class TransactionsService {
+  constructor(@Inject(DATABASE) private readonly db: DB, private readonly categories: CategoriesService) {}
+
+  /** A month's transactions; with `account`, only those that move money in or out of that account. */
+  list(uid: number, month: string, account?: number) {
+    const { start, end } = monthRange(month);
+    return this.db.select().from(transactions)
+      .where(and(
+        eq(transactions.userId, uid), gte(transactions.date, start), lt(transactions.date, end),
+        account ? or(eq(transactions.accountId, account), eq(transactions.toAccountId, account)) : undefined,
+      ))
+      .orderBy(desc(transactions.date), desc(transactions.id));
+  }
+
+  /** Income vs expense per month (card spending counts as expense when charged). */
+  async cashflow(uid: number, months = 6) {
+    const now = new Date();
+    const from = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1).toLocaleDateString("sv-SE");
+    const rows = await this.db.select({
+      month: sql<string>`to_char(${transactions.date}, 'YYYY-MM')`,
+      kind: transactions.kind,
+      total: sum(transactions.amount),
+    }).from(transactions)
+      .where(and(eq(transactions.userId, uid), gte(transactions.date, from), sql`${transactions.kind} in ('income','expense')`))
+      .groupBy(sql`1`, transactions.kind);
+    const out: { month: string; income: number; expense: number }[] = [];
+    for (let i = months - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      out.push({ month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, income: 0, expense: 0 });
+    }
+    for (const r of rows) {
+      const o = out.find((x) => x.month === r.month);
+      if (!o) continue;
+      if (r.kind === "income") o.income += toNum(r.total);
+      else o.expense += toNum(r.total);
+    }
+    return out;
+  }
+
+  async expenseByCategory(uid: number, month: string) {
+    const { start, end } = monthRange(month);
+    const [rows, cats] = await Promise.all([
+      this.db.select({ categoryId: transactions.categoryId, total: sum(transactions.amount) })
+        .from(transactions)
+        .where(and(eq(transactions.userId, uid), eq(transactions.kind, "expense"), gte(transactions.date, start), lt(transactions.date, end)))
+        .groupBy(transactions.categoryId),
+      this.categories.list(uid, true),
+    ]);
+    return rows
+      .map((r) => ({ category: cats.find((c) => c.id === r.categoryId) ?? null, total: toNum(r.total) }))
+      .sort((a, b) => b.total - a.total);
+  }
+
+  private async read(uid: number, b: Body) {
+    const kind = str(b, "kind") as (typeof KINDS)[number];
+    if (!KINDS.includes(kind)) fail(tr("ประเภทรายการไม่ถูกต้อง", "Invalid transaction type"));
+    const date = str(b, "date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(tr("กรุณาเลือกวันที่", "Please choose a date"));
+    const amount = num(b, "amount", tr("จำนวนเงิน", "amount"));
+    if (amount <= 0) fail(tr("จำนวนเงินต้องมากกว่า 0", "Amount must be greater than 0"));
+
+    // source: "a:12" = bank account 12, "c:3" = credit card 3, "k:3" = card 3's cash / loan line
+    // (or pass accountId / cardId directly)
+    const source = str(b, "source");
+    let accountId: number | null = optInt(b, "accountId");
+    let cardId: number | null = null;
+    let cardLine: "credit" | "cash" = str(b, "cardLine") === "cash" ? "cash" : "credit";
+    if (source.startsWith("a:")) accountId = Number(source.slice(2));
+    else if (source.startsWith("c:")) cardId = Number(source.slice(2));
+    else if (source.startsWith("k:")) { cardId = Number(source.slice(2)); cardLine = "cash"; accountId = null; }
+    else cardId = optInt(b, "cardId");
+    let toAccountId: number | null = null;
+
+    if (kind === "income" || kind === "expense") {
+      if (!accountId && !cardId) fail(kind === "income" ? tr("เลือกบัญชีที่รับเงิน", "Choose the receiving account") : tr("เลือกบัญชีหรือบัตรที่จ่าย", "Choose the paying account or card"));
+      if (accountId && cardId) cardId = null;
+    } else if (kind === "transfer") {
+      // from a bank account, or drawing a card's cash line into a bank account
+      if (!(cardId && cardLine === "cash")) cardId = null;
+      toAccountId = optInt(b, "toAccountId");
+      if ((!accountId && !cardId) || !toAccountId) fail(tr("เลือกบัญชีต้นทางและปลายทาง", "Choose the source and destination accounts"));
+      if (accountId && accountId === toAccountId) fail(tr("บัญชีต้นทางกับปลายทางต้องต่างกัน", "Source and destination accounts must differ"));
+    } else {
+      // card_payment: "c:3" pays the card, "k:3" pays its cash line
+      const target = str(b, "cardTarget");
+      if (target.startsWith("k:")) { cardId = Number(target.slice(2)); cardLine = "cash"; }
+      else if (target.startsWith("c:")) { cardId = Number(target.slice(2)); cardLine = "credit"; }
+      else cardId = optInt(b, "cardId");
+      if (!accountId) fail(tr("เลือกบัญชีที่ใช้จ่ายบัตร", "Choose the account paying the card"));
+      if (!cardId) fail(tr("เลือกบัตรที่ชำระ", "Choose the card being paid"));
+    }
+    const categoryId = kind === "income" || kind === "expense" ? optInt(b, "categoryId") : null;
+    await Promise.all([
+      ownedOr404(this.db, accounts, accountId, uid, tr("บัญชี", "Account")),
+      ownedOr404(this.db, accounts, toAccountId, uid, tr("บัญชีปลายทาง", "Destination account")),
+      ownedOr404(this.db, creditCards, cardId, uid, tr("บัตร", "Card")),
+      ownedOr404(this.db, categories, categoryId, uid, tr("หมวด", "Category")),
+    ]);
+    if (cardId && cardLine === "cash") {
+      const [card] = await this.db.select({ cashLimit: creditCards.cashLimit }).from(creditCards).where(and(eq(creditCards.id, cardId), eq(creditCards.userId, uid)));
+      if (card && Number(card.cashLimit) <= 0) fail(tr("บัตรนี้ไม่มีวงเงินสด · ตั้งวงเงินสดที่หน้าบัตรเครดิตก่อน", "This card has no cash line · set one on the Cards page first"));
+    }
+    if (!cardId) cardLine = "credit";
+    return { kind, date, amount: String(amount), accountId, cardId, cardLine, toAccountId, categoryId, note: optStr(b, "note") };
+  }
+
+  async create(uid: number, b: Body) {
+    const [row] = await this.db.insert(transactions).values({ ...(await this.read(uid, b)), userId: uid }).returning({ id: transactions.id });
+    return row!;
+  }
+
+  async update(uid: number, id: number, b: Body) {
+    const data = await this.read(uid, b);
+    return found(await this.db.update(transactions).set(data).where(and(eq(transactions.id, id), eq(transactions.userId, uid))).returning({ id: transactions.id }));
+  }
+
+  async remove(uid: number, id: number) {
+    found(await this.db.delete(transactions).where(and(eq(transactions.id, id), eq(transactions.userId, uid))).returning({ id: transactions.id }));
+  }
+}

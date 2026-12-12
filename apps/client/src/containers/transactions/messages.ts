@@ -1,0 +1,48 @@
+import { defineMessages } from "@/i18n";
+
+export const transactionsMessages = defineMessages({
+  th: {
+    title: "รายรับ–รายจ่าย", monthOf: (m: string) => `เดือน ${m}`,
+    prev: "← ก่อนหน้า", thisMonth: "เดือนนี้", next: "ถัดไป →",
+    income: "รายรับ", expense: "รายจ่าย", net: "คงเหลือ",
+    savingRate: (pct: string) => `ออมได้ ${pct}% ของรายรับ`,
+    editTitle: "แก้ไขรายการ", newTitle: "รายรับ–รายจ่าย",
+    needAccount: { before: "เพิ่ม", link: "บัญชีธนาคาร", after: "ก่อนบันทึกรายการ" },
+    list: (n: number) => `รายการ (${n})`, search: "ค้นหา", empty: "ยังไม่มีรายการในเดือนนี้",
+    card: (name: string) => `บัตร ${name}`,
+    transfer: "โอนเงิน", cardPayment: "ชำระบัตรเครดิต", uncategorized: "ไม่ระบุ",
+    byCategory: "รายจ่ายตามหมวด",
+    form: {
+      kinds: { expense: "รายจ่าย", income: "รายรับ", transfer: "โอนระหว่างบัญชี", card_payment: "จ่ายบัตรเครดิต" },
+      date: "วันที่", amount: "จำนวนเงิน (บาท)",
+      source: { income: "รับเข้าบัญชี", expense: "จ่ายจาก", transfer: "จากบัญชี", card_payment: "จ่ายจากบัญชี" },
+      choose: "— เลือก —", accounts: "บัญชี", cards: "บัตรเครดิต", cardsRefund: "บัตรเครดิต (คืนเงิน)",
+      cashLines: "วงเงินสด / สินเชื่อในบัตร", cashLine: (card: string) => `${card} · วงเงินสด`,
+      toAccount: "ไปบัญชี", cardToPay: "บัตรที่ชำระ", category: "หมวดหมู่", noCategory: "— ไม่ระบุ —",
+      note: "บันทึกช่วยจำ", notePlaceholder: "เช่น ข้าวเที่ยง, ค่าไฟ ธ.ค.", saveEdit: "บันทึกการแก้ไข",
+    },
+    action: { updated: "แก้ไขรายการแล้ว", saved: "บันทึกรายการแล้ว" },
+  },
+  en: {
+    title: "Income & expenses", monthOf: (m: string) => m,
+    prev: "← Previous", thisMonth: "This month", next: "Next →",
+    income: "Income", expense: "Expenses", net: "Net",
+    savingRate: (pct: string) => `Saved ${pct}% of income`,
+    editTitle: "Edit transaction", newTitle: "Add transaction",
+    needAccount: { before: "Add a ", link: "bank account", after: " before recording transactions" },
+    list: (n: number) => `Transactions (${n})`, search: "Search", empty: "No transactions this month",
+    card: (name: string) => `Card ${name}`,
+    transfer: "Transfer", cardPayment: "Credit card payment", uncategorized: "Uncategorized",
+    byCategory: "Expenses by category",
+    form: {
+      kinds: { expense: "Expense", income: "Income", transfer: "Transfer", card_payment: "Card payment" },
+      date: "Date", amount: "Amount (THB)",
+      source: { income: "Into account", expense: "Paid from", transfer: "From account", card_payment: "Pay from account" },
+      choose: "— Select —", accounts: "Accounts", cards: "Credit cards", cardsRefund: "Credit cards (refund)",
+      cashLines: "Cash / loan lines on cards", cashLine: (card: string) => `${card} · cash line`,
+      toAccount: "To account", cardToPay: "Card to pay", category: "Category", noCategory: "— None —",
+      note: "Note", notePlaceholder: "e.g. Lunch, electricity bill", saveEdit: "Save changes",
+    },
+    action: { updated: "Transaction updated", saved: "Transaction saved" },
+  },
+});

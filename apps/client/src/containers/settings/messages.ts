@@ -1,0 +1,86 @@
+import { defineMessages } from "@/i18n";
+
+type Key = "sec" | "sec_secondary" | "bot" | "google_client_id" | "google_client_secret";
+
+export const settingsMessages = defineMessages({
+  th: {
+    title: "ตั้งค่า", backup: "ดาวน์โหลดข้อมูลสำรอง (JSON)",
+    user: {
+      title: "บัญชีผู้ใช้",
+      guestNote: "คุณกำลังใช้งานแบบไม่สมัคร · ข้อมูลผูกกับเบราว์เซอร์นี้เท่านั้น ถ้าล้างคุกกี้หรือไม่ได้เข้าใช้ 90 วัน ข้อมูลจะหายไป",
+      register: "สมัครสมาชิกเพื่อเก็บข้อมูลถาวร", username: "ชื่อผู้ใช้", admin: "แอดมิน",
+      current: "รหัสผ่านปัจจุบัน", newPassword: "รหัสผ่านใหม่", confirmNew: "ยืนยันรหัสผ่านใหม่", change: "เปลี่ยนรหัสผ่าน",
+      deleteTitle: "ลบบัญชีและข้อมูลทั้งหมด",
+      deleteNote: "ลบบัญชี บัตร การผ่อน รายการ กองทุน และแผนเกษียณทั้งหมดอย่างถาวร กู้คืนไม่ได้ · ดาวน์โหลดข้อมูลสำรองก่อนถ้าต้องการเก็บไว้",
+      password: "รหัสผ่าน", typeWord: (w: string) => `พิมพ์ "${w}" เพื่อยืนยัน`, deleteForever: "ลบบัญชีถาวร",
+      email: "อีเมล", googleLinked: "เชื่อมกับ Google แล้ว", linkGoogle: "เชื่อมบัญชี Google",
+      linkGoogleHint: "เข้าสู่ระบบด้วย Google ได้อีกทาง ข้อมูลยังอยู่ในบัญชีนี้",
+      setPassword: "ตั้งรหัสผ่าน (ไม่บังคับ)", setPasswordHint: "ใช้เข้าสู่ระบบด้วยชื่อผู้ใช้ไม่ได้ ตอนนี้เข้าได้ด้วย Google เท่านั้น",
+    },
+    sources: { title: "แหล่งข้อมูล", ready: "✓ พร้อม", notSet: "ยังไม่ตั้งค่า", auto: "ราคาและอัตราดอกเบี้ยอัปเดตอัตโนมัติตามรอบเวลาที่ตั้งไว้" },
+    integrations: {
+      title: "เชื่อมต่อแหล่งข้อมูล (ทั้งเซิร์ฟเวอร์)",
+      fromEnv: "กำหนดจากเซิร์ฟเวอร์แล้ว", saved: (hint: string) => `บันทึกแล้ว ••••${hint} · ใส่ใหม่เพื่อเปลี่ยน`, paste: "วางคีย์ที่นี่",
+      save: "บันทึกคีย์",
+      redirectUri: "Authorized redirect URI ที่ต้องใส่ใน Google:",
+      keys: {
+        sec: { label: "ก.ล.ต. — Primary key", help: "สมัครฟรีที่ api-portal.sec.or.th → สมัคร Fund Factsheet และ Fund Daily Info", remove: "ลบก.ล.ต." },
+        sec_secondary: { label: "ก.ล.ต. — Secondary key (สำรอง)", help: "ไม่บังคับ · ใช้เมื่อคีย์หลักใช้ไม่ได้", remove: "ลบก.ล.ต. (สำรอง)" },
+        bot: { label: "ธปท. — Token", help: "สมัครฟรีที่ portal.api.bot.or.th → Exchange Rates (ใช้ดึงอัตราแลกเปลี่ยน)", remove: "ลบธปท." },
+        google_client_id: { label: "Google — Client ID (เข้าสู่ระบบด้วย Google)", help: "Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application)", remove: "ลบ Google Client ID" },
+        google_client_secret: { label: "Google — Client secret", help: "ได้มาพร้อม Client ID", remove: "ลบ Google Client secret" },
+      } as Record<Key, { label: string; help: string; remove: string }>,
+    },
+    jobs: { title: "ประวัติการอัปเดตอัตโนมัติ" },
+    institutions: {
+      title: (n: number) => `ธนาคาร / สถาบันการเงิน (${n})`,
+      kinds: { commercial: "ธนาคารพาณิชย์", specialized: "ธนาคารเฉพาะกิจ", digital: "ดิจิทัล", foreign: "ธนาคารต่างชาติ", other: "อื่นๆ" } as Record<string, string>,
+      confirmDelete: (name: string) => `ลบ "${name}"? อัตราดอกเบี้ยของสถาบันนี้จะถูกลบด้วย`,
+    },
+    categories: {
+      title: "หมวดหมู่รายรับ–รายจ่าย", name: "ชื่อหมวด", kind: "ประเภท", expense: "รายจ่าย", income: "รายรับ",
+      show: "เปิดใช้", hide: "ซ่อน", hint: "กดที่หมวดเพื่อซ่อน/เปิดใช้ · ขอบสีเขียว = รายรับ",
+    },
+    action: { categoryAdded: "เพิ่มหมวดแล้ว", keysSaved: "บันทึกคีย์แล้ว" },
+  },
+  en: {
+    title: "Settings", backup: "Download backup (JSON)",
+    user: {
+      title: "Account",
+      guestNote: "You're using thasset without an account · your data is tied to this browser only and will be lost if you clear cookies or don't visit for 90 days.",
+      register: "Sign up to keep your data", username: "Username", admin: "Admin",
+      current: "Current password", newPassword: "New password", confirmNew: "Confirm new password", change: "Change password",
+      deleteTitle: "Delete account and all data",
+      deleteNote: "Permanently deletes all accounts, cards, installments, transactions, funds and retirement plans. This can't be undone · download a backup first if you want to keep it.",
+      password: "Password", typeWord: (w: string) => `Type "${w}" to confirm`, deleteForever: "Delete account permanently",
+      email: "Email", googleLinked: "Linked with Google", linkGoogle: "Link Google account",
+      linkGoogleHint: "Another way to sign in · your data stays in this account",
+      setPassword: "Set a password (optional)", setPasswordHint: "You can only sign in with Google right now",
+    },
+    sources: { title: "Data sources", ready: "✓ Ready", notSet: "Not set up", auto: "Prices and interest rates update automatically on schedule." },
+    integrations: {
+      title: "Data source connections (server-wide)",
+      fromEnv: "Set on the server", saved: (hint: string) => `Saved ••••${hint} · enter a new one to replace`, paste: "Paste key here",
+      save: "Save keys",
+      redirectUri: "Authorized redirect URI to add in Google:",
+      keys: {
+        sec: { label: "SEC — Primary key", help: "Sign up free at api-portal.sec.or.th → subscribe to Fund Factsheet and Fund Daily Info", remove: "Remove SEC key" },
+        sec_secondary: { label: "SEC — Secondary key (backup)", help: "Optional · used when the primary key doesn't work", remove: "Remove SEC backup key" },
+        bot: { label: "BOT — Token", help: "Sign up free at portal.api.bot.or.th → Exchange Rates (for exchange rates)", remove: "Remove BOT token" },
+        google_client_id: { label: "Google — Client ID (Sign in with Google)", help: "Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application)", remove: "Remove Google client ID" },
+        google_client_secret: { label: "Google — Client secret", help: "Comes with the client ID", remove: "Remove Google client secret" },
+      },
+    },
+    jobs: { title: "Automatic update history" },
+    institutions: {
+      title: (n: number) => `Banks / financial institutions (${n})`,
+      kinds: { commercial: "Commercial bank", specialized: "Specialized bank", digital: "Digital", foreign: "Foreign bank", other: "Other" },
+      confirmDelete: (name: string) => `Delete "${name}"? Its interest rates will be deleted too.`,
+    },
+    categories: {
+      title: "Income & expense categories", name: "Category name", kind: "Type", expense: "Expense", income: "Income",
+      show: "Show", hide: "Hide", hint: "Click a category to hide/show it · green border = income",
+    },
+    action: { categoryAdded: "Category added", keysSaved: "Keys saved" },
+  },
+});

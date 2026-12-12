@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "api": {
+      "root": "apps/api",
+      "framework": "nestjs"
+    },
+    "client": {
+      "root": "apps/client",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "API_BASE_URL"
+        }
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "client"
+      }
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/prices",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/fx",
+      "schedule": "45 11 * * 1-5"
+    },
+    {
+      "path": "/api/cron/funds",
+      "schedule": "45 21 * * *"
+    },
+    {
+      "path": "/api/cron/symbols",
+      "schedule": "15 21 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "30 20 * * *"
+    }
+  ]
+}

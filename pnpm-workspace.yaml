@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11: lifecycle scripts must be explicitly decided. Declined — prebuilt binaries
+# arrive via optional platform packages; nothing here needs a postinstall.
+allowBuilds:
+  '@scarf/scarf': false # swagger-ui-dist install telemetry
+  esbuild: false
+  sharp: false
+  unrs-resolver: false

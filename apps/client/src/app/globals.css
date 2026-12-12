@@ -1,0 +1,482 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Themes = palette × mode, both attributes on <html> (server renders them from cookies).
+ *   data-palette="terra|flora|aqua"  — a palette only sets the --p-* base colours below.
+ *   data-theme="light|dark"          — the mode maps --p-* to the role tokens the UI uses
+ *                                      (dark mixes them down, so every palette gets a dark mode).
+ * Components use role tokens only. New palette = one [data-palette] block.
+ */
+
+/* thasset 01 — Terra (Heritage Burgundy) */
+:root,
+[data-palette="terra"] {
+  --p-primary: #542d35;
+  --p-secondary: #784b4d;
+  --p-highlight: #b49a72; /* gold */
+  --p-sand: #d8c6b2;
+  --p-bg: #f3ede3;
+  --p-ink: #343b32;
+  --p-line: #e2d8cc;
+  --p-series-1: #647d8a;
+  /* chart palette: 6 colours that sit together with the brand (categories, donut, legends) */
+  --p-c1: #784b4d; --p-c2: #b49a72; --p-c3: #647d8a; --p-c4: #8a9a6b; --p-c5: #c47f5e; --p-c6: #9b7fa0;
+}
+/* thasset 02 — Flora (Earth & Olive) */
+[data-palette="flora"] {
+  --p-primary: #55533b;
+  --p-secondary: #85836a;
+  --p-highlight: #b96f52; /* terracotta */
+  --p-sand: #e5d8c5;
+  --p-bg: #f6f2e9;
+  --p-ink: #33322a;
+  --p-line: #e5dccb;
+  --p-series-1: #85836a;
+  --p-c1: #6e6c4c; --p-c2: #b96f52; --p-c3: #7d9a8f; --p-c4: #d0a85c; --p-c5: #8c6a5c; --p-c6: #9a98b8;
+}
+/* thasset 03 — Aqua (Chocolate & Teal) */
+[data-palette="aqua"] {
+  --p-primary: #382f2b;
+  --p-secondary: #426b67;
+  --p-highlight: #8ca39a; /* eucalyptus */
+  --p-sand: #e7ded0; /* beige */
+  --p-bg: #f7f3eb;
+  --p-ink: #2f2925;
+  --p-line: #e7ded0;
+  --p-series-1: #426b67;
+  --p-c1: #426b67; --p-c2: #c19a6b; --p-c3: #8ca39a; --p-c4: #7a5a4a; --p-c5: #d08c6c; --p-c6: #6f86a8;
+}
+
+/* light mode (default) */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --primary: var(--p-primary);
+  --primary-hover: color-mix(in oklab, var(--p-primary) 82%, black);
+  --secondary: var(--p-secondary);
+  --highlight: var(--p-highlight);
+  --sand: var(--p-sand);
+  --bg: var(--p-bg);
+  --surface: #ffffff;
+  --surface-2: color-mix(in oklab, var(--p-bg) 80%, var(--p-sand));
+  --line: var(--p-line);
+  --ink: var(--p-ink);
+  --ink-2: color-mix(in oklab, var(--p-ink) 82%, var(--p-bg));
+  --ink-3: color-mix(in oklab, var(--p-ink) 64%, var(--p-bg));
+  --accent-ink: #ffffff;
+  --pos: #34745b;
+  --neg: #b0524c;
+  /* income vs expense in charts: clearly apart (green / red), not two muted tones */
+  --income: #2e8b57;
+  --expense: #d0493f;
+  --warn: #c18a45;
+  --info: #647d8a;
+  --series-1: var(--p-series-1);
+  --series-2: var(--p-highlight);
+  --chart-grid: color-mix(in oklab, var(--p-line) 70%, var(--surface));
+  --chart-1: var(--p-c1); --chart-2: var(--p-c2); --chart-3: var(--p-c3);
+  --chart-4: var(--p-c4); --chart-5: var(--p-c5); --chart-6: var(--p-c6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+  --page-top: color-mix(in oklab, var(--p-bg) 65%, white);
+  --page-bottom: color-mix(in oklab, var(--p-bg) 75%, var(--p-sand));
+}
+
+/* dark mode: same palette, mixed toward near-black; brand colours lifted for contrast */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: color-mix(in oklab, var(--p-primary) 75%, white);
+  --primary-hover: color-mix(in oklab, var(--p-primary) 65%, white);
+  --secondary: color-mix(in oklab, var(--p-secondary) 60%, white);
+  --highlight: color-mix(in oklab, var(--p-highlight) 85%, white);
+  --sand: color-mix(in oklab, var(--p-sand) 85%, white);
+  --bg: color-mix(in oklab, var(--p-primary) 22%, #121212);
+  --surface: color-mix(in oklab, var(--p-primary) 24%, #1a1a1a);
+  --surface-2: color-mix(in oklab, var(--p-primary) 26%, #252525);
+  --line: color-mix(in oklab, var(--p-primary) 26%, #343434);
+  --ink: var(--p-bg);
+  --ink-2: color-mix(in oklab, var(--p-bg) 78%, #121212);
+  --ink-3: color-mix(in oklab, var(--p-bg) 55%, #121212);
+  --accent-ink: #ffffff;
+  --pos: #8db394;
+  --neg: #e08c87;
+  --income: #6fcf97;
+  --expense: #f2837a;
+  --warn: #dda960;
+  --info: #93aab6;
+  --series-1: color-mix(in oklab, var(--p-series-1) 60%, white);
+  --series-2: var(--highlight);
+  --chart-grid: color-mix(in oklab, var(--p-primary) 26%, #2c2c2c);
+  /* lifted so they read on dark surfaces */
+  --chart-1: color-mix(in oklab, var(--p-c1) 70%, white); --chart-2: color-mix(in oklab, var(--p-c2) 85%, white);
+  --chart-3: color-mix(in oklab, var(--p-c3) 75%, white); --chart-4: color-mix(in oklab, var(--p-c4) 80%, white);
+  --chart-5: color-mix(in oklab, var(--p-c5) 85%, white); --chart-6: color-mix(in oklab, var(--p-c6) 80%, white);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --page-top: var(--bg);
+  --page-bottom: color-mix(in oklab, var(--p-primary) 20%, #0e0e0e);
+}
+
+/* gradients, derived from whichever palette + mode is active */
+:root,
+[data-theme],
+[data-palette] {
+  --accent: var(--primary);
+  --gradient-primary: linear-gradient(135deg, var(--p-primary) 0%, var(--p-secondary) 100%);
+  --gradient-primary-hover: linear-gradient(135deg, color-mix(in oklab, var(--p-primary) 82%, black) 0%, var(--p-primary) 100%);
+  --gradient-highlight: linear-gradient(135deg, var(--sand) 0%, var(--highlight) 100%);
+  --gradient-wordmark: linear-gradient(120deg, var(--primary) 0%, var(--secondary) 55%, var(--highlight) 100%);
+  --gradient-page: linear-gradient(180deg, var(--page-top) 0%, var(--bg) 40%, var(--page-bottom) 100%);
+}
+/* dark: the darkest brand colour would vanish into the background, so fills start from secondary */
+[data-theme="dark"] {
+  --gradient-primary: linear-gradient(135deg, color-mix(in oklab, var(--p-secondary) 80%, black) 0%, var(--p-secondary) 100%);
+  --gradient-primary-hover: linear-gradient(135deg, color-mix(in oklab, var(--p-secondary) 70%, black) 0%, color-mix(in oklab, var(--p-secondary) 90%, black) 100%);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-highlight: var(--highlight);
+  --color-sand: var(--sand);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --font-sans: var(--font-latin), var(--font-thai), "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  /* headings and headline numbers: Anuphan for both scripts */
+  --font-heading: var(--font-head), var(--font-head-thai), var(--font-latin), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
+  /* Tailwind's standard sizes (12 / 14 / 16 px at the browser's 16px), with taller leading for Thai vowels and tone marks */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.65;
+  --text-base: 1rem;
+  --text-base--line-height: 1.7;
+
+  /* layout sizes (min-w-table-*, tracking-brand) */
+  --container-table-sm: 32.5rem;
+  --container-table-md: 40rem;
+  --container-table-lg: 45rem;
+  --container-table-xl: 56rem;
+  --container-table-2xl: 60rem;
+  --tracking-brand: 0.12em;
+}
+
+/*
+ * Fluid type: the root size grows with the screen and every rem-based size follows it.
+ * ~16px on phones, ~17px at 1280px, ~18.5px at 1920px, capped at 20px. The 1rem floor keeps a
+ * larger default size the user picked in their browser.
+ */
+html { background: var(--bg); color: var(--ink); font-size: 100%; }
+/* isolate: the page pattern (body::before, z-index -1) paints above this gradient, below the content */
+body { background: var(--gradient-page) fixed; isolation: isolate; }
+
+/* thin scrollbars in the active palette + mode (role tokens, so they follow the theme switch) */
+:root {
+  --scroll-thumb: color-mix(in oklab, var(--secondary) 45%, var(--line));
+  --scroll-thumb-hover: color-mix(in oklab, var(--secondary) 75%, var(--line));
+}
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+/* browsers without scrollbar-color (older Safari) */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+body { font-feature-settings: "tnum" 1; line-height: 1.65; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* everything clickable shows the hand cursor (Tailwind v4 preflight resets buttons to default) */
+@layer base {
+  h1, h2, h3, h4, [role="dialog"] h2 { font-family: var(--font-heading); }
+  /* checkboxes: small (14px), ticked in the theme colour */
+  [type="checkbox"] { width: 0.875rem; height: 0.875rem; flex-shrink: 0; accent-color: var(--primary); }
+  button,
+  [role="button"],
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  [type="checkbox"],
+  [type="radio"],
+  [type="color"],
+  [type="file"],
+  select,
+  summary,
+  label:has(input:is([type="checkbox"], [type="radio"])),
+  input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  :is(button, select, input, [role="button"]):disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink outline-none sm:text-sm transition
+    placeholder:text-ink-3 focus:border-secondary focus:ring-2 focus:ring-primary/15;
+}
+/* select: the browser's arrow swapped for a slim chevron (neutral tint works on every palette) */
+:root {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+[data-theme="dark"] {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+@layer utilities {
+  select.input:not([multiple]):not([size]) {
+    appearance: none;
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1rem 1rem;
+    padding-right: 2.25rem;
+    text-overflow: ellipsis;
+  }
+}
+@utility label { @apply mb-1 block text-xs font-medium text-ink-2; }
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition
+    disabled:cursor-not-allowed disabled:opacity-50;
+}
+/* brand gradient fill (primary buttons, active nav, selected chips) */
+@utility bg-brand {
+  background-image: var(--gradient-primary);
+  color: var(--accent-ink);
+}
+@utility bg-highlight { background-image: var(--gradient-highlight); }
+/* gradient text for the wordmark */
+@utility text-wordmark {
+  background-image: var(--gradient-wordmark);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility btn-primary {
+  @apply btn bg-brand shadow-sm;
+  &:hover:not(:disabled) { background-image: var(--gradient-primary-hover); }
+}
+@utility btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-surface-2; }
+/* Google sign-in: white with the G mark in light and dark, per Google's branding guidance */
+@utility btn-google {
+  @apply btn w-full gap-3 border py-2.5 shadow-sm;
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #dadce0;
+  &:hover { background: #f8f9fa; }
+}
+@utility btn-danger { @apply btn text-neg hover:bg-surface-2; }
+/* card padding: one value for every card, a little roomier on wider screens */
+:root { --card-pad: 1.25rem; }
+@media (width >= 48rem) { :root { --card-pad: 1.5rem; } }
+@utility card {
+  @apply rounded-2xl border border-line bg-surface;
+  box-shadow: var(--shadow-card);
+}
+@utility card-pad { padding: var(--card-pad); }
+/* key figure card: brand gradient, light text (hints and muted text lightened to stay readable) */
+@utility card-highlight {
+  @apply rounded-2xl border border-transparent;
+  background-image: var(--gradient-primary);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-card);
+  & :is(.hint, .text-ink-2, .text-ink-3) { color: color-mix(in oklab, var(--accent-ink) 78%, transparent); }
+}
+/* soft inner tile inside a card (list rows, small stats) */
+@utility tile { @apply rounded-xl bg-surface-2 px-3 py-2.5; }
+/* pill tabs / range switch */
+@utility seg { @apply inline-flex gap-1 rounded-full bg-surface-2 p-1 text-xs; }
+@utility seg-item {
+  @apply rounded-full px-3 py-1 text-ink-2 transition hover:text-ink;
+  &[aria-current="page"], &[aria-selected="true"] { @apply bg-surface font-medium text-ink shadow-sm; }
+}
+/* the brand-coloured payment-card face */
+@utility card-face {
+  @apply relative overflow-hidden rounded-2xl;
+  padding: var(--card-pad);
+  background-image: var(--gradient-primary);
+  color: var(--accent-ink);
+}
+/* tables (editorial): small spaced caps on a subtle band, roomy rows, tabular figures */
+@utility th {
+  @apply border-b border-line bg-surface-2 px-4 text-left align-bottom font-semibold text-ink-2 uppercase;
+  padding-block: 13px;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+@utility td {
+  @apply border-b border-line px-4 text-sm leading-normal;
+  padding-block: 17px;
+  font-variant-numeric: tabular-nums;
+  @variant max-sm { padding: 14px 12px; }
+}
+/* a totals row: bold on the subtle band */
+@utility tr-total {
+  @apply bg-surface-2 font-semibold;
+  & > td { @apply border-b-0 border-t; border-top-color: color-mix(in oklab, var(--line) 70%, var(--ink-3)); }
+}
+/* ---- shared patterns (use these instead of repeating class lists) ---- */
+@utility icon-btn { @apply inline-flex rounded-lg p-1.5 text-ink-3 transition hover:bg-surface-2 hover:text-ink; }
+/* floating panel (menus, pickers) and its rows */
+@utility popover { @apply absolute top-full z-30 mt-2 w-64 rounded-xl border border-line bg-surface p-3 text-sm text-ink shadow-lg; }
+@utility menu-item { @apply flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-ink-2 transition hover:bg-surface-2 hover:text-ink; }
+@utility btn-sm { @apply btn-ghost px-2 py-1 text-xs; }
+@utility hint { @apply text-xs text-ink-3; }
+@utility link-muted { @apply text-xs text-ink-3 hover:text-ink; }
+/* something to click: palette colour, no underline; darker on hover */
+@utility link {
+  @apply cursor-pointer font-medium text-secondary no-underline transition-colors;
+  &:hover { @apply text-primary; }
+  &:focus-visible { @apply rounded-sm ring-2 ring-primary/30 outline-none; }
+}
+/* a link inside running text (product names): same colour, normal weight */
+@utility link-quiet {
+  @apply cursor-pointer text-secondary no-underline transition-colors;
+  &:hover { @apply text-primary; }
+}
+@utility td-num { @apply td text-right whitespace-nowrap; }
+/* horizontal scroller that bleeds to the card edge (wraps wide tables) */
+/* a table framed inside the card's padding: thin border, rounded corners, scrolls sideways when narrow */
+@utility table-scroll {
+  @apply overflow-x-auto rounded-xl border border-line;
+  /* the frame draws the outer edge, so the last row needs no bottom rule */
+  & > table > tbody:last-child > tr:last-child > td,
+  & > table > tfoot > tr:last-child > td { border-bottom-width: 0; }
+}
+
+/* page body: main column + fixed-width aside on large screens */
+@utility layout-split {
+  @apply grid grid-cols-1 items-start gap-4;
+  @variant lg { grid-template-columns: minmax(0, 1fr) var(--aside-width, 20rem); }
+}
+/* responsive card / field grids */
+@utility grid-fluid-2 { @apply grid gap-4 lg:grid-cols-2; }
+@utility grid-fluid-3 { @apply grid gap-3 sm:grid-cols-3; }
+@utility grid-fluid-4 { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-4; }
+/* submit row spanning a whole form grid */
+@utility form-actions { @apply col-span-full flex justify-end; }
+/* category row: name · kind · button */
+@utility grid-category {
+  @apply grid items-end gap-2;
+  grid-template-columns: 1fr auto;
+  @variant sm { grid-template-columns: 1fr 7.5rem auto; }
+}
+/* round icon badge (transaction rows) */
+@utility avatar { @apply grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-secondary; }
+/* colour picker as a round swatch (the native box and its inner padding removed) */
+@utility color-swatch {
+  @apply size-9 shrink-0 cursor-pointer appearance-none rounded-full border border-line bg-transparent p-0 shadow-sm transition hover:scale-105;
+  &::-webkit-color-swatch-wrapper { padding: 0; }
+  &::-webkit-color-swatch { border: none; border-radius: 9999px; }
+  &::-moz-color-swatch { border: none; border-radius: 9999px; }
+  &:focus-visible { @apply ring-2 ring-primary/30 outline-none; }
+}
+
+@utility chip { @apply inline-flex items-center rounded-full border border-line px-2 py-0.5 text-xs text-ink-2; }
+
+/*
+ * Responsive tables: below md, <table class="rtable"> turns each row into a card.
+ * Each value cell carries data-label (shown floated left); the first cell is the row title,
+ * the last holds the actions.
+ */
+@media (width < 48rem) {
+  .rtable { min-width: 0; }
+  .rtable thead { display: none; }
+  .rtable tbody, .rtable tr { display: block; }
+  .rtable tr { padding: 1rem; }
+  .rtable tbody tr + tr { border-top: 1px solid var(--line); }
+  .rtable td { display: flow-root; padding: 0.3rem 0; text-align: right; white-space: normal; max-width: none; border-bottom: 0; }
+  .rtable td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 1rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--ink-3);
+  }
+  .rtable td:first-child { padding-bottom: 0.5rem; text-align: left; }
+  .rtable td:last-child { padding-top: 0.5rem; }
+  .rtable td:empty { display: none; }
+}
+
+/* table rows ease to a faint highlight on hover */
+table:has(> thead .th) > tbody > tr { transition: background-color 0.15s ease; }
+table:has(> thead .th) > tbody > tr:hover { background-color: color-mix(in oklab, var(--surface-2) 55%, var(--surface)); }
+table:has(> thead .th) > tbody > tr.tr-total:hover { background-color: var(--surface-2); }
+
+/* toast: rises in from the bottom */
+@keyframes toast-in { from { opacity: 0; transform: translateY(0.75rem) scale(0.98); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .toast-in { animation: none; } }
+
+/* background: a faint isometric grid (lines at 0°, 60°, 120°) in the theme's ink, fading out from the
+   top-right corner; fixed behind everything, so cards and panels sit cleanly on top of it */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --pattern-line: color-mix(in oklab, var(--ink) 7%, transparent);
+  --pattern-size: 36px;
+  background-image:
+    repeating-linear-gradient(0deg, var(--pattern-line) 0 1px, transparent 1px calc(var(--pattern-size) * 0.866)),
+    repeating-linear-gradient(60deg, var(--pattern-line) 0 1px, transparent 1px calc(var(--pattern-size) * 0.866)),
+    repeating-linear-gradient(120deg, var(--pattern-line) 0 1px, transparent 1px calc(var(--pattern-size) * 0.866));
+  mask-image: radial-gradient(ellipse 110% 95% at 100% 0%, #000 0%, rgb(0 0 0 / 0.5) 50%, transparent 90%);
+}
+[data-theme="dark"] body::before { --pattern-line: color-mix(in oklab, var(--ink) 3.5%, transparent); }
+
+/* phones: the sticky header is a brand bar: cream text, the menu as pills, the current page a solid sand pill
+   (unlayered, so it overrides the sidebar's desktop utility classes below md only) */
+@media (width < 48rem) {
+  .mobile-bar {
+    background-color: transparent;
+    background-image: var(--gradient-primary);
+    border-bottom-color: transparent;
+    color: var(--accent-ink);
+    backdrop-filter: none;
+    box-shadow: 0 6px 18px -12px rgb(0 0 0 / 0.45);
+  }
+  .mobile-bar .text-wordmark { background-image: none; color: var(--accent-ink); }
+  .mobile-bar .hint { color: color-mix(in oklab, var(--accent-ink) 70%, transparent); }
+  .mobile-bar .icon-btn { color: color-mix(in oklab, var(--accent-ink) 85%, transparent); }
+  .mobile-bar .icon-btn:hover { background-color: rgb(255 255 255 / 0.12); color: var(--accent-ink); }
+  .mobile-bar nav :is(a, button) { border-radius: 9999px; padding-inline: 0.875rem; }
+  .mobile-bar nav a:not([aria-current]) { color: color-mix(in oklab, var(--accent-ink) 78%, transparent); }
+  .mobile-bar nav a:not([aria-current]):hover { background-color: rgb(255 255 255 / 0.12); color: var(--accent-ink); }
+  .mobile-bar nav a[aria-current="page"] {
+    background-image: none;
+    background-color: var(--sand);
+    color: var(--primary);
+    font-weight: 600;
+  }
+  /* sign up / sign out: an outlined pill, so it doesn't read as the current page */
+  .mobile-bar nav a[href="/register"],
+  .mobile-bar nav form button {
+    background-image: none;
+    background-color: transparent;
+    color: var(--accent-ink);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-ink) 45%, transparent);
+  }
+}

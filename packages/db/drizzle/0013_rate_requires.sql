@@ -1,0 +1,1 @@
+ALTER TABLE "interest_rates" ADD COLUMN "requires" text;

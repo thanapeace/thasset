@@ -1,0 +1,73 @@
+name: thasset
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: thasset-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-thasset}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thasset}   # db is only reachable from this machine
+      POSTGRES_DB: ${POSTGRES_DB:-thasset}
+      TZ: Asia/Bangkok
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"   # localhost only — for db tools / pnpm dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # REST API: owns the DB (migrates + seeds on start), auth, price/rate jobs and the refresh cron.
+  # Nothing to configure: the password is set on first visit, API keys in Settings.
+  # Every variable below is an optional override (see .env.example).
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: thasset-api
+    container_name: thasset-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-thasset}:${POSTGRES_PASSWORD:-thasset}@db:5432/${POSTGRES_DB:-thasset}
+      TZ: Asia/Bangkok
+      GUEST_TTL_DAYS: ${GUEST_TTL_DAYS:-}
+      GUEST_ONLY: ${GUEST_ONLY:-}
+      ADMIN_ONLY_LOGIN: ${ADMIN_ONLY_LOGIN:-}   # true = no sign-up; only admins sign in
+      CLIENT_SHARED_SECRET: ${CLIENT_SHARED_SECRET:-}   # only when the client runs on another host
+      CRON_SECRET: ${CRON_SECRET:-}   # only for hosts without in-process timers (POST /v1/cron/:job)
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SEC_API_KEY: ${SEC_API_KEY:-}
+      SEC_API_KEY_SECONDARY: ${SEC_API_KEY_SECONDARY:-}
+      BOT_API_TOKEN: ${BOT_API_TOKEN:-}
+      BOT_FX_TOKEN: ${BOT_FX_TOKEN:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      REFRESH_CRON: ${REFRESH_CRON:-0 9,21 * * 1-5}
+    ports:
+      - "127.0.0.1:${API_PORT:-3130}:3130"   # localhost only — Swagger at /swagger
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Next.js UI: talks to the API over the compose network, never to the DB.
+  client:
+    build: { context: ., dockerfile: apps/client/Dockerfile }
+    image: thasset-client
+    container_name: thasset-client
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://api:3130
+      GUEST_ONLY: ${GUEST_ONLY:-}         # true = no sign-in / sign-up (set the same on the api)
+      ADMIN_ONLY_LOGIN: ${ADMIN_ONLY_LOGIN:-}
+      CLIENT_SHARED_SECRET: ${CLIENT_SHARED_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}   # empty = automatic (secure on HTTPS)
+      APP_URL: ${APP_URL:-}               # public URL, for the Google redirect URI (default: from the request)
+      TZ: Asia/Bangkok
+    ports:
+      - "${WEB_PORT:-3100}:3100"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:

@@ -1,0 +1,39 @@
+{
+  "name": "@thasset/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "thasset REST API (NestJS) — owns the database, price/rate jobs, cron and auth",
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "check-types": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/config": "^4.0.2",
+    "@nestjs/core": "^11.1.6",
+    "@nestjs/platform-express": "^11.1.6",
+    "@nestjs/swagger": "^11.2.0",
+    "@nestjs/throttler": "^6.8.0",
+    "@thasset/core": "workspace:*",
+    "@thasset/db": "workspace:*",
+    "@thasset/jobs": "workspace:*",
+    "@thasset/market": "workspace:*",
+    "@thasset/shared": "workspace:*",
+    "croner": "^9.1.0",
+    "drizzle-orm": "^0.44.2",
+    "fflate": "^0.8.4",
+    "postgres": "^3.4.7",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.10",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22",
+    "ts-loader": "^9.5.2",
+    "typescript": "^5.8.3",
+    "webpack": "^5.101.0"
+  }
+}

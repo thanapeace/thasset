@@ -1,0 +1,38 @@
+import { defineMessages } from "@/i18n";
+
+export const rateImportMessages = defineMessages({
+  th: {
+    title: "นำเข้าตารางเปรียบเทียบดอกเบี้ย",
+    admin: "แอดมิน",
+    intro: "อัปเดตอัตราที่แชร์ให้ผู้ใช้ทุกคน · อัตราเดิมของผลิตภัณฑ์เดียวกันจะถูกแทนที่",
+    botStep: "แนะนำ: เปิดหน้าเปรียบเทียบผลิตภัณฑ์เงินฝากของ ธปท. → ดาวน์โหลด Excel → อัปโหลดไฟล์นั้นที่นี่",
+    botLink: "เปิดหน้า ธปท.",
+    columns: "หรือใช้ตารางของคุณเอง (CSV/Excel) ที่มีหัวตาราง สถาบันการเงิน · บัญชี · อัตราดอกเบี้ยก่อนหักภาษี (การจ่ายดอกเบี้ย และ หมายเหตุ ไม่บังคับ)",
+    file: "ไฟล์ Excel (.xlsx) หรือ CSV",
+    tooBig: "ไฟล์ใหญ่เกินไป (สูงสุด 1 MB)",
+    replace: "ลบอัตราที่แชร์ไว้เดิมซึ่งไม่อยู่ในไฟล์นี้ (ไม่กระทบอัตราจาก ธปท.)",
+    submit: "นำเข้า",
+    noFile: "เลือกไฟล์ก่อน",
+    done: (saved: number, removed: number) => `นำเข้า ${saved} รายการ${removed ? ` · ลบรายการเก่า ${removed}` : ""}`,
+    added: (names: string) => ` · เพิ่มสถาบันใหม่: ${names}`,
+    skipped: (lines: string) => ` · ข้ามแถว ${lines}`,
+    reason: { no_product: "ไม่มีชื่อบัญชี", no_rate: "ไม่มีอัตรา", many_banks: "หลายธนาคารในแถวเดียว", foreign_currency: "เงินตราต่างประเทศ", not_deposit: "สลาก/กระแสรายวัน" } as Record<string, string>,
+  },
+  en: {
+    title: "Import a rate comparison table",
+    admin: "Admin",
+    intro: "Update the rates shared with every user · existing rates for the same product are replaced",
+    botStep: "Recommended: open the BOT deposit product comparison → download Excel → upload that file here",
+    botLink: "Open the BOT page",
+    columns: "Or your own table (CSV/Excel) with the columns สถาบันการเงิน (institution) · บัญชี (product) · อัตราดอกเบี้ยก่อนหักภาษี (gross rate); การจ่ายดอกเบี้ย and หมายเหตุ are optional",
+    file: "Excel (.xlsx) or CSV file",
+    tooBig: "File too large (max 1 MB)",
+    replace: "Remove shared rates that aren't in this file (BOT rates are kept)",
+    submit: "Import",
+    noFile: "Choose a file first",
+    done: (saved: number, removed: number) => `Imported ${saved} rates${removed ? ` · removed ${removed} old` : ""}`,
+    added: (names: string) => ` · new institutions: ${names}`,
+    skipped: (lines: string) => ` · skipped lines ${lines}`,
+    reason: { no_product: "no product name", no_rate: "no rate", many_banks: "several banks in one row", foreign_currency: "foreign currency", not_deposit: "lottery bond / current account" } as Record<string, string>,
+  },
+});

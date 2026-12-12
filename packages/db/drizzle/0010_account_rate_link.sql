@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "rate_id" integer;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_rate_id_interest_rates_id_fk" FOREIGN KEY ("rate_id") REFERENCES "public"."interest_rates"("id") ON DELETE set null ON UPDATE no action;
