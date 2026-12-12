@@ -38,12 +38,15 @@ export async function SettingsContainer() {
   const googleReady = Boolean(googleClientId);
   const KIND = t.institutions.kinds;
   const me = await api.get<Me>(API.AUTH.ME);
+  // everyone else sees only their account and the Google Sheets prices; the admin sees every section
+  const admin = me.isAdmin;
+  const none = <T,>() => Promise.resolve([] as T[]);
   const [inst, cats, runs, sources, integrations] = await Promise.all([
-    api.get<Institution[]>(API.INSTITUTIONS.ROOT),
-    api.get<Category[]>(API.CATEGORIES.LIST(true)),
-    api.get<JobRun[]>(API.SETTINGS.JOB_RUNS(15)),
-    api.get<DataSource[]>(API.SETTINGS.SOURCES),
-    me.isAdmin ? api.get<Integration[]>(API.SETTINGS.INTEGRATIONS) : Promise.resolve([] as Integration[]),
+    admin ? api.get<Institution[]>(API.INSTITUTIONS.ROOT) : none<Institution>(),
+    admin ? api.get<Category[]>(API.CATEGORIES.LIST(true)) : none<Category>(),
+    admin ? api.get<JobRun[]>(API.SETTINGS.JOB_RUNS(15)) : none<JobRun>(),
+    admin ? api.get<DataSource[]>(API.SETTINGS.SOURCES) : none<DataSource>(),
+    admin ? api.get<Integration[]>(API.SETTINGS.INTEGRATIONS) : none<Integration>(),
   ]);
   /** only institutions with data (rates, or the user's accounts / cards) */
   const banks = inst.filter((i) => i.hasData);
@@ -93,6 +96,7 @@ export async function SettingsContainer() {
           </details>
         </Section>
 
+        {admin ? <>
         <Section title={t.sources.title}>
           <ul className="space-y-2 text-sm">
             {sources.map((s) => (
@@ -101,6 +105,7 @@ export async function SettingsContainer() {
           </ul>
           <p className="mt-3 hint">{t.sources.auto}</p>
         </Section>
+        </> : null}
         {me.isAdmin ? <Section title={t.integrations.title}>
           <ActionForm action={saveIntegrations} className="space-y-3">
             {dataKeys.map((i) => (
@@ -136,6 +141,7 @@ export async function SettingsContainer() {
 
         <PriceSheet />
 
+        {admin ? <>
         <Section title={t.jobs.title}>
           {runs.length === 0 ? <p className="text-sm text-ink-3">{cm.none}</p> : (
             <ul className="space-y-1.5 text-xs">
@@ -178,6 +184,7 @@ export async function SettingsContainer() {
           </div>
           <p className="mt-2 hint">{t.categories.hint}</p>
         </Section>
+        </> : null}
       </div>
     </>
   );

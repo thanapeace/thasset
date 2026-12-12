@@ -270,6 +270,8 @@ export const retirementPlan = pgTable("retirement_plan", {
   monthlyExpense: money("monthly_expense").notNull().default("40000"),
   lumpSum: money("lump_sum").notNull().default("1000000"),
   updatedAt: updated(),
+  /** null until the user saves the plan: the form then shows placeholders instead of these defaults */
+  savedAt: timestamp("saved_at", { withTimezone: true }),
 });
 
 export const jobRuns = pgTable("job_runs", {

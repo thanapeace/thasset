@@ -4,7 +4,7 @@ import { Pct } from "@/components/Money";
 import { ProjectionChart, type ProjectionPoint } from "@/components/ProjectionChart";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Field, PageHeader, Section, Stat } from "@/components/ui";
-import type { RetirementProjection } from "@thasset/shared";
+import { RETIREMENT_PLAN_DEFAULTS, type RetirementProjection } from "@thasset/shared";
 import { savePlan } from "@/app/api/retirement/actions/retirement.action";
 import { API } from "@/constants/api";
 import { api } from "@/libs/api";
@@ -22,6 +22,9 @@ export async function RetirementContainer() {
   const fmt = new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 0 });
   const { plan, currentAge, result: r, breakdown, assumptions: a } = await api.get<RetirementProjection>(API.RETIREMENT.PROJECTION);
   const inflation = Number(plan.inflation);
+  // never saved: empty fields with the defaults as placeholders (the projection already uses those defaults)
+  const saved = plan.savedAt != null;
+  const D = RETIREMENT_PLAN_DEFAULTS;
   const points: ProjectionPoint[] = r.rows.map((row) => ({
     age: row.age,
     balance: row.balance,
@@ -53,12 +56,12 @@ export async function RetirementContainer() {
       <div className="layout-split">
         <Section title={t.plan.title}>
           <ActionForm action={savePlan} resetOnSuccess={false} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="plan-form">
-            <Field label={t.plan.birthYear}><Input className="input num" name="birthYear" defaultValue={plan.birthYear} placeholder="1990" /></Field>
-            <Field label={t.plan.retireAge}><Input className="input num" name="retireAge" type="number" defaultValue={plan.retireAge} placeholder="60" /></Field>
-            <Field label={t.plan.lifeExpectancy}><Input className="input num" name="lifeExpectancy" type="number" defaultValue={plan.lifeExpectancy} placeholder="85" /></Field>
-            <Field label={t.plan.inflation}><Input className="input num" name="inflation" inputMode="decimal" defaultValue={pct(plan.inflation)} placeholder="3" /></Field>
-            <Field label={t.plan.monthlyExpense}><Input className="input num" name="monthlyExpense" inputMode="decimal" defaultValue={Number(plan.monthlyExpense)} placeholder="30000" /></Field>
-            <Field label={t.plan.lumpSum}><Input className="input num" name="lumpSum" inputMode="decimal" defaultValue={Number(plan.lumpSum)} placeholder="500000" /></Field>
+            <Field label={t.plan.birthYear}><Input className="input num" name="birthYear" defaultValue={saved ? plan.birthYear : undefined} placeholder={String(D.birthYear)} /></Field>
+            <Field label={t.plan.retireAge}><Input className="input num" name="retireAge" type="number" defaultValue={saved ? plan.retireAge : undefined} placeholder={String(D.retireAge)} /></Field>
+            <Field label={t.plan.lifeExpectancy}><Input className="input num" name="lifeExpectancy" type="number" defaultValue={saved ? plan.lifeExpectancy : undefined} placeholder={String(D.lifeExpectancy)} /></Field>
+            <Field label={t.plan.inflation}><Input className="input num" name="inflation" inputMode="decimal" defaultValue={saved ? pct(plan.inflation) : undefined} placeholder={String(D.inflation)} /></Field>
+            <Field label={t.plan.monthlyExpense}><Input className="input num" name="monthlyExpense" inputMode="decimal" defaultValue={saved ? Number(plan.monthlyExpense) : undefined} placeholder={String(D.monthlyExpense)} /></Field>
+            <Field label={t.plan.lumpSum}><Input className="input num" name="lumpSum" inputMode="decimal" defaultValue={saved ? Number(plan.lumpSum) : undefined} placeholder={String(D.lumpSum)} /></Field>
             <div className="flex items-end justify-end sm:col-span-2 lg:col-span-3"><SubmitButton>{t.plan.save}</SubmitButton></div>
           </ActionForm>
           <p className="mt-3 hint">{t.plan.restFromData}</p>

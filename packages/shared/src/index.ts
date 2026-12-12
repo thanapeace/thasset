@@ -395,7 +395,20 @@ export interface RetirementPlan {
   monthlyExpense: string;
   lumpSum: string;
   updatedAt: ISODateTime;
+  /** When the user last saved the plan; null = never (the fields show placeholders, defaults apply). */
+  savedAt: ISODateTime | null;
 }
+
+/** What a plan uses until the user saves one, and for any field left empty (the form's placeholders). */
+export const RETIREMENT_PLAN_DEFAULTS = {
+  birthYear: 1990,
+  retireAge: 60,
+  lifeExpectancy: 90,
+  /** percent */
+  inflation: 2,
+  monthlyExpense: 40000,
+  lumpSum: 1000000,
+} as const;
 
 export interface RetirementAssumptions {
   /** value-weighted expected return of the retirement money (investments + retirement accounts) */

@@ -1,13 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { activeDca, ASSET_RETURN, DEPOSIT_TAX, installmentsByYear, median, num as toNum, projectRetirement, round2, ssoPension, weightedReturn } from "@thasset/core";
 import { categories, interestRates, orm, retirementPlan, transactions, type DB } from "@thasset/db";
-import type { RetirementAssumptions } from "@thasset/shared";
+import { RETIREMENT_PLAN_DEFAULTS, type RetirementAssumptions } from "@thasset/shared";
 
 /** when there's no salary history: a typical yearly pay rise */
 const DEFAULT_SAVING_GROWTH = 0.03;
 import { AccountsService } from "@/accounts/accounts.service";
 import { DATABASE } from "@/common/database/database.module";
-import { type Body, fail, num, optInt, optPct } from "@/common/utils/body";
+import { type Body, fail, optInt, optNum, optPct } from "@/common/utils/body";
 import { HoldingsService } from "@/holdings/holdings.service";
 import { LoansService } from "@/loans/loans.service";
 import { TaxService } from "@/tax/tax.service";
@@ -166,24 +166,23 @@ export class RetirementService {
   async updatePlan(uid: number, b: Body) {
     await this.getPlan(uid); // make sure the row exists
     const thisYear = new Date().getFullYear();
-    let birthYear = optInt(b, "birthYear") ?? 1990;
+    // an empty field takes the default its placeholder shows
+    const D = RETIREMENT_PLAN_DEFAULTS;
+    let birthYear = optInt(b, "birthYear") ?? D.birthYear;
     if (birthYear > 2400) birthYear -= 543; // typed in พ.ศ.
-    const retireAge = optInt(b, "retireAge") ?? 60;
-    const lifeExpectancy = optInt(b, "lifeExpectancy") ?? 90;
+    const retireAge = optInt(b, "retireAge") ?? D.retireAge;
+    const lifeExpectancy = optInt(b, "lifeExpectancy") ?? D.lifeExpectancy;
     if (birthYear < 1920 || birthYear > thisYear) fail(tr("ปีเกิดไม่ถูกต้อง", "Invalid birth year"));
     if (retireAge < thisYear - birthYear) fail(tr("อายุเกษียณต้องไม่น้อยกว่าอายุปัจจุบัน", "Retirement age can't be lower than your current age"));
     if (lifeExpectancy <= retireAge) fail(tr("อายุขัยต้องมากกว่าอายุเกษียณ", "Life expectancy must be greater than retirement age"));
-    const pct = (k: string, label: string) => {
-      const v = optPct(b, k);
-      if (v === null) fail(tr(`กรุณากรอก${label}`, `Please enter ${label}`));
-      return v;
-    };
+    const now = new Date();
     const [row] = await this.db.update(retirementPlan).set({
       birthYear, retireAge, lifeExpectancy,
-      inflation: pct("inflation", tr("เงินเฟ้อ", "inflation")),
-      monthlyExpense: String(num(b, "monthlyExpense", tr("ค่าใช้จ่ายหลังเกษียณ", "post-retirement expenses"))),
-      lumpSum: String(num(b, "lumpSum", tr("เงินก้อนสำรอง", "reserve lump sum"))),
-      updatedAt: new Date(),
+      inflation: optPct(b, "inflation") ?? String(D.inflation / 100),
+      monthlyExpense: String(optNum(b, "monthlyExpense") ?? D.monthlyExpense),
+      lumpSum: String(optNum(b, "lumpSum") ?? D.lumpSum),
+      updatedAt: now,
+      savedAt: now,
     }).where(orm.eq(retirementPlan.userId, uid)).returning();
     return row!;
   }
