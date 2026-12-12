@@ -14,10 +14,11 @@ import { priceSheetMessages } from "./messages";
 import { Input, Textarea } from "@/components/Field";
 
 /** Per-user Google Sheet (GOOGLEFINANCE, published as CSV) for holdings priced from it. */
-export async function PriceSheet() {
+/** `wide`: spans the whole settings grid (the admin's page, with many sections); otherwise one column. */
+export async function PriceSheet({ wide = true }: { wide?: boolean } = {}) {
   const [t, s] = await Promise.all([getMessages(priceSheetMessages), api.get<PriceSheetStatus>(API.SETTINGS.PRICE_SHEET)]);
   return (
-    <Section title={t.title} className="col-span-full">
+    <Section title={t.title} className={wide ? "col-span-full" : ""}>
       <p className="mb-3 text-sm text-ink-2">{t.intro}</p>
       {s.url ? (
         <p className={`mb-3 text-sm ${s.error ? "text-neg" : "text-pos"}`}>

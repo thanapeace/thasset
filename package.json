@@ -13,6 +13,7 @@
     "db:generate": "pnpm --filter @thasset/db generate",
     "db:migrate": "pnpm --filter @thasset/db migrate",
     "db:seed": "pnpm --filter @thasset/db seed",
+    "db:demo": "pnpm --filter @thasset/db demo",
     "docker:up": "docker compose up -d --build --remove-orphans",
     "docker:api": "docker compose up -d --build db api",
     "docker:down": "docker compose down"

@@ -10,6 +10,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed.ts",
+    "demo": "tsx src/demo.ts",
     "check-types": "tsc -p tsconfig.json"
   },
   "dependencies": {

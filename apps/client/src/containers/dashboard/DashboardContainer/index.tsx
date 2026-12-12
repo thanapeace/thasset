@@ -20,7 +20,7 @@ const RANGES = [6, 12] as const;
 /** A dashboard panel: rounded card with a title row (no divider) and an optional action. */
 function Panel({ title, action, className = "", children }: { title: string; action?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section className={`card card-pad flex flex-col ${className}`}>
+    <section className={`@container card card-pad flex min-w-0 flex-col ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{title}</h2>
         {action}
@@ -98,14 +98,15 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
           <div className="font-medium">{t.start.title}</div>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
             <li><Link className="underline" href={PATHS.ACCOUNTS}>{t.start.addAccount}</Link>{t.start.withOpening}</li>
-            <li><Link className="underline" href={PATHS.CREDIT_CARDS}>{t.start.addCard}</Link>{t.start.and}<Link className="underline" href={PATHS.LOANS}>{t.start.addLoan}</Link></li>
-            <li><Link className="underline" href={PATHS.INVESTMENTS}>{t.start.addInvestment}</Link>{t.start.thenPrices}</li>
-            <li>{t.start.set}<Link className="underline" href={PATHS.RETIREMENT}>{t.start.retirement}</Link>{t.start.thenLog}<Link className="underline" href={PATHS.TRANSACTIONS}>{t.start.transactions}</Link>{t.start.daily}</li>
+            <li><Link className="underline" href={PATHS.CREDIT_CARDS}>{t.start.addCard}</Link>{t.start.listSep}<Link className="underline" href={PATHS.LOANS}>{t.start.addLoan}</Link>{t.start.listSep}<Link className="underline" href={PATHS.INSURANCE}>{t.start.addInsurance}</Link></li>
+            <li><Link className="underline" href={PATHS.INVESTMENTS}>{t.start.addInvestment}</Link>{t.start.autoPrices}</li>
+            <li>{t.start.fill}<Link className="underline" href={PATHS.TAX}>{t.start.tax}</Link>{t.start.thenSet}<Link className="underline" href={PATHS.RETIREMENT}>{t.start.retirement}</Link></li>
+            <li>{t.start.log}<Link className="underline" href={PATHS.TRANSACTIONS}>{t.start.transactions}</Link>{t.start.regularly}</li>
           </ol>
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 xl:grid-cols-12">
         {/* net worth */}
         <Panel title={t.netWorth} className="xl:col-span-4">
           <div className="flex flex-wrap items-baseline gap-2">
@@ -198,7 +199,7 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
         {/* expenses by category */}
         <Panel title={t.expenses(formatMonth(locale, month))} className="xl:col-span-5" action={<More href={PATHS.TRANSACTIONS} label={t.all} />}>
           {slices.length === 0 ? <Empty>{t.noExpense}</Empty> : (
-            <div className="grid items-center gap-5 sm:grid-cols-2">
+            <div className="grid items-center gap-5 @md:grid-cols-2">
               <Donut slices={slices} size={190} label={t.expenses(formatMonth(locale, month))}>
                 <div>
                   <div className="hint">{t.total}</div>

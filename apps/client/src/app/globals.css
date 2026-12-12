@@ -368,11 +368,13 @@ body { font-feature-settings: "tnum" 1; line-height: 1.65; }
 @utility layout-split {
   @apply grid grid-cols-1 items-start gap-4;
   @variant lg { grid-template-columns: minmax(0, 1fr) var(--aside-width, 20rem); }
+  & > * { min-width: 0; }
 }
-/* responsive card / field grids */
-@utility grid-fluid-2 { @apply grid gap-4 lg:grid-cols-2; }
-@utility grid-fluid-3 { @apply grid gap-3 sm:grid-cols-3; }
-@utility grid-fluid-4 { @apply grid gap-3 sm:grid-cols-2 lg:grid-cols-4; }
+/* responsive card / field grids: columns never grow past the screen (a long URL or table inside
+   a card scrolls or wraps instead of widening the whole page on a phone) */
+@utility grid-fluid-2 { @apply grid grid-cols-1 gap-4 lg:grid-cols-2; & > * { min-width: 0; } }
+@utility grid-fluid-3 { @apply grid grid-cols-1 gap-3 sm:grid-cols-3; & > * { min-width: 0; } }
+@utility grid-fluid-4 { @apply grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4; & > * { min-width: 0; } }
 /* submit row spanning a whole form grid */
 @utility form-actions { @apply col-span-full flex justify-end; }
 /* category row: name · kind · button */
@@ -447,9 +449,9 @@ body::before {
 }
 [data-theme="dark"] body::before { --pattern-line: color-mix(in oklab, var(--ink) 3.5%, transparent); }
 
-/* phones: the sticky header is a brand bar: cream text, the menu as pills, the current page a solid sand pill
-   (unlayered, so it overrides the sidebar's desktop utility classes below md only) */
-@media (width < 48rem) {
+/* phones and tablets: the sticky header is a brand bar: cream text, the menu as pills, the current page a solid
+   sand pill (unlayered, so it overrides the sidebar's desktop utility classes below lg only) */
+@media (width < 64rem) {
   .mobile-bar {
     background-color: transparent;
     background-image: var(--gradient-primary);

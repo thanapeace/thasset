@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <DisplayCurrencyProvider value={display}>
-      <div className="md:flex">
+      <div className="lg:flex">
         <Sidebar
           me={me}
           guestOnly={guestOnly()}

@@ -38,12 +38,14 @@ export async function SettingsContainer() {
   const googleReady = Boolean(googleClientId);
   const KIND = t.institutions.kinds;
   const me = await api.get<Me>(API.AUTH.ME);
-  // everyone else sees only their account and the Google Sheets prices; the admin sees every section
+  // guests: their account + Google Sheets prices · registered users: also categories ·
+  // the admin: also the server-wide sections (data sources, keys, Google sign-in, job history, banks)
   const admin = me.isAdmin;
+  const member = !me.isGuest;
   const none = <T,>() => Promise.resolve([] as T[]);
   const [inst, cats, runs, sources, integrations] = await Promise.all([
     admin ? api.get<Institution[]>(API.INSTITUTIONS.ROOT) : none<Institution>(),
-    admin ? api.get<Category[]>(API.CATEGORIES.LIST(true)) : none<Category>(),
+    member ? api.get<Category[]>(API.CATEGORIES.LIST(true)) : none<Category>(),
     admin ? api.get<JobRun[]>(API.SETTINGS.JOB_RUNS(15)) : none<JobRun>(),
     admin ? api.get<DataSource[]>(API.SETTINGS.SOURCES) : none<DataSource>(),
     admin ? api.get<Integration[]>(API.SETTINGS.INTEGRATIONS) : none<Integration>(),
@@ -56,7 +58,7 @@ export async function SettingsContainer() {
   return (
     <>
       <PageHeader title={t.title} actions={<a className="btn-ghost" href={PATHS.EXPORT}>{t.backup}</a>} />
-      <div className="grid-fluid-2">
+      <div className={`grid-fluid-2 ${admin ? "" : "items-start"}`}>
         <Section title={t.user.title}>
           {me.isGuest ? (
             <div className="space-y-3 text-sm">
@@ -139,7 +141,7 @@ export async function SettingsContainer() {
 
         {me.isAdmin ? <GoogleLogin integrations={integrations} /> : null}
 
-        <PriceSheet />
+        <PriceSheet wide={admin} />
 
         {admin ? <>
         <Section title={t.jobs.title}>
@@ -154,8 +156,9 @@ export async function SettingsContainer() {
             </ul>
           )}
         </Section>
+        </> : null}
 
-        <Section title={t.institutions.title(banks.length)}>
+        {admin ? <Section title={t.institutions.title(banks.length)}>
           <ul className="max-h-80 divide-y divide-line overflow-auto text-sm">
             {banks.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2 py-1.5">
@@ -164,8 +167,9 @@ export async function SettingsContainer() {
               </li>
             ))}
           </ul>
-        </Section>
+        </Section> : null}
 
+        {member ? <>
         <Section title={t.categories.title}>
           <ActionForm action={addCategory} className="mb-4" data-testid="category-form">
             <div className="grid-category">

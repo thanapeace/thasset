@@ -43,15 +43,15 @@ export function Sidebar({
 
   return (
     <aside
-      className={`mobile-bar sticky top-0 z-20 md:z-40 border-b border-line bg-bg/95 px-4 pt-3 pb-2 font-heading backdrop-blur
-        md:flex md:h-screen md:shrink-0 md:flex-col md:border-r md:border-b-0 md:bg-surface md:px-3 md:py-5 md:backdrop-blur-none
-        md:transition-[width] md:duration-200 ${collapsed ? "md:w-[88px]" : "md:w-64"}`}
+      className={`mobile-bar sticky top-0 z-20 lg:z-40 border-b border-line bg-bg/95 px-4 pt-3 pb-2 font-heading backdrop-blur
+        lg:flex lg:h-screen lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0 lg:bg-surface lg:px-3 lg:py-5 lg:backdrop-blur-none
+        lg:transition-[width] lg:duration-200 ${collapsed ? "lg:w-[88px]" : "lg:w-64"}`}
     >
       <div
-        className={`mb-2 flex items-center gap-2 px-3 md:mb-6 md:px-1 ${collapsed ? "md:flex-col md:px-0" : ""}`}
+        className={`mb-2 flex items-center gap-2 px-3 lg:mb-6 lg:px-1 ${collapsed ? "lg:flex-col lg:px-0" : ""}`}
       >
         <span
-          className={`flex min-w-0 items-baseline gap-2 whitespace-nowrap md:flex-col md:gap-0 ${collapsed ? "md:hidden" : ""}`}
+          className={`flex min-w-0 items-baseline gap-2 whitespace-nowrap lg:flex-col lg:gap-0 ${collapsed ? "lg:hidden" : ""}`}
         >
           <span className="text-wordmark text-xl leading-tight font-semibold tracking-brand">
             THAsseT
@@ -61,19 +61,19 @@ export function Sidebar({
         {collapsed ? (
           <span
             aria-hidden
-            className="text-wordmark hidden w-full text-center text-2xl leading-none font-semibold md:block"
+            className="text-wordmark hidden w-full text-center text-2xl leading-none font-semibold lg:block"
           >
             T
           </span>
         ) : null}
         <span
-          className={`flex shrink-0 items-center gap-0.5 ${collapsed ? "md:flex-col" : "ml-auto"}`}
+          className={`flex shrink-0 items-center gap-0.5 ${collapsed ? "lg:flex-col" : "ml-auto"}`}
         >
-          <AccountBadge me={me} collapsed={collapsed} guestOnly={guestOnly} className={collapsed ? "md:hidden" : "md:mr-4"} />
+          <AccountBadge me={me} collapsed={collapsed} guestOnly={guestOnly} className={collapsed ? "lg:hidden" : "lg:mr-4"} />
           {/* phones: in the header; desktop: the slider at the bottom of the sidebar */}
-          <LanguageToggle className="md:hidden" />
+          <LanguageToggle className="lg:hidden" />
           {/* phones: in the header; desktop: at the bottom of the sidebar */}
-          <ThemeToggle initialMode={initialTheme} initialPalette={initialPalette} className="md:hidden" />
+          <ThemeToggle initialMode={initialTheme} initialPalette={initialPalette} className="lg:hidden" />
         </span>
       </div>
       {/* collapse / expand: a small round button sitting on the sidebar's right edge (desktop) */}
@@ -83,7 +83,7 @@ export function Sidebar({
         aria-expanded={!collapsed}
         aria-label={collapsed ? t.expand : t.collapse}
         title={collapsed ? t.expand : t.collapse}
-        className="absolute top-6 -right-5 z-30 grid size-10 place-items-center rounded-full bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_50%,var(--surface)),color-mix(in_oklab,var(--secondary)_60%,var(--surface)))] text-white shadow-sm ring-4 ring-bg transition hover:scale-105 hover:bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_80%,var(--surface)),color-mix(in_oklab,var(--secondary)_85%,var(--surface)))] focus-visible:ring-primary focus-visible:outline-none max-md:hidden"
+        className="absolute top-6 -right-5 z-30 grid size-10 place-items-center rounded-full bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_50%,var(--surface)),color-mix(in_oklab,var(--secondary)_60%,var(--surface)))] text-white shadow-sm ring-4 ring-bg transition hover:scale-105 hover:bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_80%,var(--surface)),color-mix(in_oklab,var(--secondary)_85%,var(--surface)))] focus-visible:ring-primary focus-visible:outline-none max-lg:hidden"
       >
         <Icon name={collapsed ? "sidebarOpen" : "sidebarClose"} className="size-5 stroke-[2.75]" />
       </button>
@@ -108,7 +108,7 @@ function AccountBadge({ me, collapsed, guestOnly, className = "" }: { me: Me; co
   return (
     <span className={`flex items-center gap-2 ${className}`}>
       {tag ? (
-        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs leading-5 font-semibold whitespace-nowrap ring-1 max-sm:hidden ${tag.cls} ${collapsed ? "md:hidden" : ""}`}>
+        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs leading-5 font-semibold whitespace-nowrap ring-1 max-sm:hidden ${tag.cls} ${collapsed ? "lg:hidden" : ""}`}>
           {tag.text}
         </span>
       ) : null}
