@@ -430,6 +430,12 @@ table:has(> thead .th) > tbody > tr.tr-total:hover { background-color: var(--sur
 @keyframes toast-in { from { opacity: 0; transform: translateY(0.75rem) scale(0.98); } to { opacity: 1; transform: none; } }
 .toast-in { animation: toast-in 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .toast-in { animation: none; } }
+/* donut charts: the ring sweeps in clockwise from 12 o'clock, then the total in the hole fades up */
+@keyframes donut-sweep { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes donut-hole { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+.donut-sweep { animation: donut-sweep 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.donut-hole { animation: donut-hole 0.5s 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .donut-sweep, .donut-hole { animation: none; } }
 
 /* background: a faint isometric grid (lines at 0°, 60°, 120°) in the theme's ink, fading out from the
    top-right corner; fixed behind everything, so cards and panels sit cleanly on top of it */

@@ -10,10 +10,10 @@
  */
 import { randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
-import { eq, inArray, isNull, and } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { createDb } from "./client";
 import {
-  accounts, categories, creditCards, holdings, institutions, insurancePolicies, loans, prices, retirementPlan, transactions, users,
+  accounts, categories, creditCards, holdings, institutions, insurancePolicies, interestRates, loans, prices, retirementPlan, secFunds, transactions, users,
 } from "./schema";
 import { seedUser } from "./seed-data";
 import { setUserSetting, taxProfileKey } from "./settings";
@@ -66,13 +66,30 @@ async function main() {
     const banks = await db.select().from(institutions).where(and(isNull(institutions.userId), inArray(institutions.code, ["KBANK", "SCB", "KKP", "GSB", "BAY", "KTB"])));
     const bank = (code: string) => banks.find((b) => b.code === code)?.id ?? null;
 
-    // ---- accounts (opening balances six months ago)
+    // ---- accounts (opening balances six months ago), each linked to a real deposit product when one is in
+    // the rates data, so its rate updates by itself instead of being typed in
     const opened = iso(dayOf(MONTHS, 1));
+    const product = async (code: string, types: ("savings" | "digital_savings" | "fixed" | "tax_free" | "special_fixed")[], term: number | null) => {
+      const inst = bank(code);
+      if (!inst) return null;
+      const rows = await db.select().from(interestRates)
+        .where(and(isNull(interestRates.userId), eq(interestRates.institutionId, inst), inArray(interestRates.productType, types)))
+        .orderBy(desc(interestRates.rate));
+      const hit = rows.find((r) => term === null || r.termMonths === term) ?? rows[0];
+      if (!hit) console.warn(`  no ${types.join("/")} product for ${code} in the rates data: that account keeps a typed-in rate`);
+      return hit ?? null;
+    };
+    const linked = (r: Awaited<ReturnType<typeof product>>, typed: string) =>
+      r ? { rateId: r.id, interestRate: r.rate } : { interestRate: typed };
+    const [kbankSav, kkpSav, scbFixed, gsbTaxFree] = await Promise.all([
+      product("KBANK", ["savings"], null), product("KKP", ["savings", "digital_savings"], null),
+      product("SCB", ["fixed"], 12), product("GSB", ["tax_free"], 24),
+    ]);
     const acc = await db.insert(accounts).values([
-      { userId: uid, name: "ออมทรัพย์ เงินเดือน", type: "savings", institutionId: bank("KBANK"), openingBalance: "48000", openingDate: opened, interestRate: "0.0025", note: "บัญชีรับเงินเดือน" },
-      { userId: uid, name: "เงินสำรองฉุกเฉิน", type: "savings", institutionId: bank("KKP"), openingBalance: "150000", openingDate: opened, interestRate: "0.015", note: "เงินสำรองฉุกเฉิน 6 เดือน" },
-      { userId: uid, name: "ฝากประจำ 12 เดือน", type: "fixed", institutionId: bank("SCB"), openingBalance: "200000", openingDate: opened, interestRate: "0.0185" },
-      { userId: uid, name: "ฝากปลอดภาษี 24 เดือน", type: "tax_free", institutionId: bank("GSB"), openingBalance: "36000", openingDate: opened, interestRate: "0.022", taxFree: true },
+      { userId: uid, name: "ออมทรัพย์ เงินเดือน", type: "savings", institutionId: bank("KBANK"), openingBalance: "48000", openingDate: opened, ...linked(kbankSav, "0.0025"), note: "บัญชีรับเงินเดือน" },
+      { userId: uid, name: "เงินสำรองฉุกเฉิน", type: "savings", institutionId: bank("KKP"), openingBalance: "150000", openingDate: opened, ...linked(kkpSav, "0.015"), note: "เงินสำรองฉุกเฉิน 6 เดือน" },
+      { userId: uid, name: "ฝากประจำ 12 เดือน", type: "fixed", institutionId: bank("SCB"), openingBalance: "200000", openingDate: opened, ...linked(scbFixed, "0.0185") },
+      { userId: uid, name: "ฝากปลอดภาษี 24 เดือน", type: "tax_free", institutionId: bank("GSB"), openingBalance: "36000", openingDate: opened, ...linked(gsbTaxFree, "0.022"), taxFree: true },
       { userId: uid, name: "TrueMoney Wallet", type: "ewallet", openingBalance: "1500", openingDate: opened },
       { userId: uid, name: "เงินสด", type: "cash", openingBalance: "3000", openingDate: opened },
     ]).returning();
@@ -154,20 +171,39 @@ async function main() {
       { userId: uid, name: "ประกันรถชั้น 1", insurer: "วิริยะประกันภัย", kind: "car", premium: "16500", frequency: "annual", sumInsured: "480000", startDate: iso(dayOf(8, 15)), taxType: "none" },
     ]);
 
-    // ---- funds / stocks (manual prices so the demo works without data-source keys; NVDA follows Google Finance)
-    const hs = await db.insert(holdings).values([
-      { userId: uid, name: "SCBS&P500-A", assetType: "foreign_fund", priceSource: "manual", units: "4120.5530", costTotal: "62000", manualPrice: "16.8421", dcaAmount: "3000", dcaFrequency: "monthly", dcaDay: 26, dcaAccountId: salaryAcc!.id, monthlyDca: "3000" },
-      { userId: uid, name: "K-CHANGE-SSF", assetType: "foreign_fund", priceSource: "manual", units: "2150.1100", costTotal: "28000", manualPrice: "13.4210" },
-      { userId: uid, name: "KKP GB THAI ESG (ThaiESG)", assetType: "thai_fund", priceSource: "manual", units: "1980.0000", costTotal: "20000", manualPrice: "10.3150", dcaAmount: "2500", dcaFrequency: "monthly", dcaDay: 25, dcaAccountId: salaryAcc!.id, monthlyDca: "2500" },
-      { userId: uid, name: "SCBRMS&P500 (RMF)", assetType: "foreign_fund", priceSource: "manual", units: "3050.7700", costTotal: "45000", manualPrice: "15.9902", dcaAmount: "4000", dcaFrequency: "monthly", dcaDay: 25, dcaAccountId: salaryAcc!.id, monthlyDca: "4000" },
-      { userId: uid, name: "PTT", assetType: "thai_stock", priceSource: "manual", googleTicker: "PTT:BKK", units: "800", costTotal: "27200", manualPrice: "33.25" },
-      { userId: uid, name: "NVIDIA Corporation", assetType: "foreign_stock", priceSource: "google", googleTicker: "NVDA:NASDAQ", units: "12", costTotal: "41500", costLocal: "1180", currency: "USD" },
-      { userId: uid, name: "ทองคำแท่ง 1 บาท", assetType: "gold", priceSource: "manual", units: "1", costTotal: "41800", manualPrice: "47350" },
-      { userId: uid, name: "Bitcoin", assetType: "crypto", priceSource: "manual", googleTicker: "BTC-USD", units: "0.0085", costTotal: "22000", manualPrice: "3150000" },
-    ]).returning();
-    // a starting price for NVDA (the daily price job keeps it current)
-    const nvda = hs.find((h) => h.googleTicker === "NVDA:NASDAQ")!;
-    await db.insert(prices).values({ holdingId: nvda.id, date: iso(dayOf(0, Math.max(1, new Date().getDate() - 1))), price: "128.40", currency: "USD", source: "google" });
+    // ---- funds / stocks: Thai funds follow SEC NAV, the rest Google Finance (nothing typed in). Each gets a
+    // starting price so the demo shows values at once; the daily price job keeps them current.
+    // A fund missing from the SEC list (not loaded yet) falls back to a typed-in price.
+    const fund = async (code: string) => {
+      const [f] = await db.select().from(secFunds)
+        .where(or(eq(secFunds.fundClass, code), and(eq(secFunds.abbr, code), inArray(secFunds.fundClass, ["", "main"]))))
+        .orderBy(asc(secFunds.fundClass)).limit(1);
+      if (!f) console.warn(`  ${code} isn't in the SEC fund list yet: it keeps a typed-in price (run the "funds" job, then db:demo again)`);
+      return f ?? null;
+    };
+    type H = typeof holdings.$inferInsert;
+    const secHolding = async (code: string, price: number, h: Omit<H, "userId" | "priceSource">) => {
+      const f = await fund(code);
+      return { row: { userId: uid, ...h, ...(f ? { priceSource: "sec" as const, secProjId: f.projId, secFundClass: f.fundClass || null } : { priceSource: "manual" as const, manualPrice: String(price) }) }, price, currency: "THB", source: (f ? "sec" : "manual") as "sec" | "manual" };
+    };
+    const googleHolding = (price: number, currency: string, h: Omit<H, "userId" | "priceSource" | "currency">) =>
+      ({ row: { userId: uid, ...h, priceSource: "google" as const, currency }, price, currency, source: "google" as const });
+    const dca = (amount: number, day: number) => ({ dcaAmount: String(amount), dcaFrequency: "monthly" as const, dcaDay: day, dcaAccountId: salaryAcc!.id, monthlyDca: String(amount) });
+    const plan = [
+      await secHolding("SCBS&P500", 16.8421, { name: "SCBS&P500", assetType: "foreign_fund", units: "4120.5530", costTotal: "62000", ...dca(3000, 26) }),
+      await secHolding("K-CHANGE-SSF", 13.421, { name: "K-CHANGE-SSF", assetType: "foreign_fund", units: "2150.1100", costTotal: "28000" }),
+      await secHolding("KKP GB THAI ESG", 10.315, { name: "KKP GB THAI ESG", assetType: "thai_fund", units: "1980.0000", costTotal: "20000", ...dca(2500, 25) }),
+      await secHolding("K-USARMF", 15.9902, { name: "K-USARMF", assetType: "foreign_fund", units: "3050.7700", costTotal: "45000", ...dca(4000, 25) }),
+      googleHolding(33.25, "THB", { name: "PTT", assetType: "thai_stock", googleTicker: "PTT:BKK", units: "800", costTotal: "27200" }),
+      googleHolding(128.4, "USD", { name: "NVIDIA Corporation", assetType: "foreign_stock", googleTicker: "NVDA:NASDAQ", units: "12", costTotal: "41500", costLocal: "1180" }),
+      googleHolding(245, "USD", { name: "SPDR Gold Shares", assetType: "gold", googleTicker: "GLD:NYSEARCA", units: "5", costTotal: "40100", costLocal: "1150" }),
+      googleHolding(92000, "USD", { name: "Bitcoin", assetType: "crypto", googleTicker: "BTC-USD", units: "0.0085", costTotal: "22000", costLocal: "640" }),
+    ];
+    const hs = await db.insert(holdings).values(plan.map((p) => p.row)).returning();
+    const priceDate = iso(dayOf(0, Math.max(1, new Date().getDate() - 1)));
+    await db.insert(prices).values(hs.map((h, i) => ({
+      holdingId: h.id, date: priceDate, price: String(plan[i]!.price), currency: plan[i]!.currency, source: plan[i]!.source,
+    })));
 
     // ---- tax profile for this year
     const year = new Date().getFullYear();

@@ -4,12 +4,14 @@
  */
 
 /** Chart palette in order: categories, legends, donut slices. */
+import { useId } from "react";
+
 export const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"] as const;
 export const chartColor = (i: number) => CHART_COLORS[i % CHART_COLORS.length]!;
 
 export type Slice = { label: string; value: number; color?: string };
 
-/** Ring of rounded slices with a gap between them; `children` sits in the hole. */
+/** Ring of slices that meet edge to edge, swept in clockwise on load; `children` sits in the hole. */
 export function Donut({ slices, size = 200, thickness = 26, label, children }: {
   slices: Slice[]; size?: number; thickness?: number; label: string; children?: React.ReactNode;
 }) {
@@ -17,28 +19,37 @@ export function Donut({ slices, size = 200, thickness = 26, label, children }: {
   const c = 2 * Math.PI * r;
   const total = slices.reduce((s, x) => s + Math.max(0, x.value), 0);
   const parts = slices.filter((s) => s.value > 0);
-  // the round caps reach past each arc's end, so leave room for them plus a small gap
-  const gap = parts.length > 1 ? thickness + 4 : 0;
+  // the slices sit under a ring mask whose stroke is drawn in from 12 o'clock (see .donut-sweep)
+  const maskId = `donut-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const mid = size / 2;
   let offset = 0;
   return (
     <div className="relative mx-auto" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={thickness} />
-        {total > 0 ? parts.map((s, i) => {
-          const len = (s.value / total) * c;
-          const dash = Math.max(0.01, len - gap);
-          const el = (
-            <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color ?? chartColor(i)} strokeWidth={thickness}
-              strokeLinecap={parts.length > 1 && dash > 0.01 ? "round" : "butt"}
-              strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-(offset + gap / 2)}>
-              <title>{s.label}</title>
-            </circle>
-          );
-          offset += len;
-          return el;
-        }) : null}
+        <defs>
+          <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={size} height={size}>
+            <circle className="donut-sweep" cx={mid} cy={mid} r={r} fill="none" stroke="white" strokeWidth={thickness + 2} pathLength={1} strokeDasharray="1 1" />
+          </mask>
+        </defs>
+        <circle cx={mid} cy={mid} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={thickness} />
+        {total > 0 ? (
+          <g mask={`url(#${maskId})`}>
+            {parts.map((s, i) => {
+              const len = (s.value / total) * c;
+              const el = (
+                <circle key={i} cx={mid} cy={mid} r={r} fill="none" stroke={s.color ?? chartColor(i)} strokeWidth={thickness}
+                  // a hair longer than its share so neighbouring slices overlap instead of leaving a seam
+                  strokeDasharray={`${len + (parts.length > 1 ? 0.5 : 0)} ${c}`} strokeDashoffset={-offset}>
+                  <title>{s.label}</title>
+                </circle>
+              );
+              offset += len;
+              return el;
+            })}
+          </g>
+        ) : null}
       </svg>
-      {children ? <div className="absolute inset-0 grid place-items-center text-center">{children}</div> : null}
+      {children ? <div className="donut-hole absolute inset-0 grid place-items-center text-center">{children}</div> : null}
     </div>
   );
 }
