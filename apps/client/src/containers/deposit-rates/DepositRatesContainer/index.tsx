@@ -24,6 +24,7 @@ import { depositRatesMessages } from "@/containers/deposit-rates/messages";
 import { common, formatDate } from "@/i18n";
 import { getLocale, getMessages } from "@/i18n/server";
 import { api } from "@/libs/api";
+import { tidyConditions } from "@/libs/rate-conditions";
 import { Input, Select } from "@/components/Field";
 
 const SORT_KEYS = ["bank", "product", "term", "rate", "net", "min", "gain", "date"] as const;
@@ -156,7 +157,7 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
       id: r.id, institution: r.institution.nameTh, product: r.product, productType: r.productType, termMonths: r.termMonths,
       rate: Number(r.rate), tiers: r.tiers, minDeposit: min, maxDeposit: r.maxDeposit ? Number(r.maxDeposit) : null,
       defaultAmount: amtById.get(r.id) ?? move?.amount ?? Math.max(min ?? 0, 10_000),
-      defaultFrom: sp.src === "pool" ? "pool" : move ? String(accountIdByName.get(move.account) ?? "") || null : null,
+      defaultFrom: sp.src !== "pool" && move ? String(accountIdByName.get(move.account) ?? "") || null : null,
     }];
   });
   const gainOf = (r: RateRow) => { const s = suggestions.get(r.id); return s?.kind === "move" ? s.gain : null; };
@@ -343,7 +344,7 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
                           ? <div className="mt-1 text-xs font-medium text-neg">{t.table.openClosed(formatDate(locale, r.openUntil))}</div>
                           : <div className="mt-1 text-xs text-warn">{t.table.openUntil(formatDate(locale, r.openUntil))}</div>
                       ) : null}
-                      {r.conditions ? <div className="mt-1 line-clamp-2 text-xs text-ink-3" title={r.conditions}>{r.conditions}</div> : null}
+                      {conditionsOf(r) ? <div className="mt-1 line-clamp-2 text-xs text-ink-3" title={conditionsOf(r)!}>{conditionsOf(r)}</div> : null}
                       <Link scroll={false} className="link mt-1 inline-block text-xs" href={qs({ detail: String(r.id) })}>
                         {t.table.details}
                       </Link>
@@ -410,10 +411,10 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
                 {closed(r) ? t.table.openClosed(formatDate(locale, r.openUntil)) : t.table.openUntil(formatDate(locale, r.openUntil))}
               </p>
             ) : null}
-            {r?.requires || r?.conditions ? (
+            {r?.requires || (r && conditionsOf(r)) ? (
               <div className="mb-5 space-y-1 text-sm">
                 {r.requires ? <p><span className="text-ink-3">{t.table.requires}: </span>{r.requires}</p> : null}
-                {r.conditions ? <p className="whitespace-pre-line text-ink-2">{r.conditions}</p> : null}
+                {conditionsOf(r) ? <p className="whitespace-pre-line text-ink-2">{conditionsOf(r)}</p> : null}
               </div>
             ) : null}
             {r?.tiers ? (
@@ -429,6 +430,9 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
     </>
   );
 }
+
+/** Condition notes without repeats, or tier text the tier table already shows. */
+const conditionsOf = (r: RateRow) => tidyConditions(r.conditions, Boolean(r.tiers?.tiers.length));
 
 /** Headline rate; for a tiered product the range ("0.50% – 1.35%") and "depends on balance". */
 function RateCell({ r, hint }: { r: RateRow; hint: string }) {
