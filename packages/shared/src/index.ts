@@ -226,6 +226,24 @@ export interface Transaction {
   createdAt: ISODateTime;
 }
 
+/** A standing monthly transfer between two accounts (posted by a daily job as a normal transfer). */
+export interface RecurringTransfer {
+  id: number;
+  accountId: number;
+  toAccountId: number;
+  amount: string;
+  /** 1–31; in shorter months it falls on the last day */
+  day: number;
+  startDate: ISODate;
+  /** last day it may post on; null = no end */
+  endDate: ISODate | null;
+  note: string | null;
+  lastPostedDate: ISODate | null;
+  /** next date it will post on; null once it has ended */
+  nextDate: ISODate | null;
+  createdAt: ISODateTime;
+}
+
 export interface CashflowMonth {
   /** "YYYY-MM" */
   month: string;

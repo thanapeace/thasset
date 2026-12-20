@@ -19,6 +19,7 @@ import { InstitutionsModule } from "@/institutions/institutions.module";
 import { InsuranceModule } from "@/insurance/insurance.module";
 import { LoansModule } from "@/loans/loans.module";
 import { RatesModule } from "@/rates/rates.module";
+import { RecurringModule } from "@/recurring/recurring.module";
 import { RetirementModule } from "@/retirement/retirement.module";
 import { SettingsModule } from "@/settings/settings.module";
 import { TaxModule } from "@/tax/tax.module";
@@ -40,6 +41,7 @@ import { TransactionsModule } from "@/transactions/transactions.module";
     LoansModule,
     InsuranceModule,
     TransactionsModule,
+    RecurringModule,
     TaxModule,
     HoldingsModule,
     RatesModule,

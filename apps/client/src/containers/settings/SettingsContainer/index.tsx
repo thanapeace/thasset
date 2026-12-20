@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { BankDot, Field, PageHeader, Section } from "@/components/ui";
-import { addCategory, deleteInstitution, removeIntegration, saveIntegrations, toggleCategory } from "@/app/api/settings/actions/settings.action";
+import { addCategory, deleteInstitution, importBackup, removeIntegration, saveIntegrations, toggleCategory } from "@/app/api/settings/actions/settings.action";
 import { changePassword, deleteAccount } from "@/app/api/auth/actions/auth.action";
 import Link from "next/link";
 import { GoogleButton } from "@/components/GoogleButton";
@@ -59,7 +59,7 @@ export async function SettingsContainer() {
 
   return (
     <>
-      <PageHeader title={t.title} actions={<a className="btn-ghost" href={PATHS.EXPORT}>{t.backup}</a>} />
+      <PageHeader title={t.title} actions={<a className="btn-ghost" href={PATHS.EXPORT}>{t.backupDownload}</a>} />
       <div className={`grid-fluid-2 ${admin ? "" : "items-start"}`}>
         <Section title={t.user.title}>
           {me.isGuest ? (
@@ -102,6 +102,21 @@ export async function SettingsContainer() {
             </ActionForm>
           </details>}
         </Section>
+
+        {demo ? null : (
+          <Section title={t.backup.title}>
+            <p className="text-sm text-ink-2">{t.backup.note}</p>
+            <a className="btn-ghost mt-3" href={PATHS.EXPORT}>{t.backup.download}</a>
+            <ActionForm action={importBackup} className="mt-4 space-y-3 border-t border-line pt-4" data-testid="import-form">
+              <Field label={t.backup.file}><Input className="input" type="file" name="file" accept=".json,application/json" required /></Field>
+              <label className="flex items-start gap-2 text-sm">
+                <Input type="checkbox" name="confirm" required />
+                <span>{t.backup.replace}<span className="block hint">{t.backup.replaceHint}</span></span>
+              </label>
+              <div className="form-actions"><SubmitButton variant="danger">{t.backup.submit}</SubmitButton></div>
+            </ActionForm>
+          </Section>
+        )}
 
         {admin ? <>
         <Section title={t.sources.title}>

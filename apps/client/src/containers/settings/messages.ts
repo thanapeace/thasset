@@ -4,7 +4,18 @@ type Key = "sec" | "sec_secondary" | "bot" | "google_client_id" | "google_client
 
 export const settingsMessages = defineMessages({
   th: {
-    title: "ตั้งค่า", backup: "ดาวน์โหลดข้อมูลสำรอง (JSON)",
+    title: "ตั้งค่า", backupDownload: "ดาวน์โหลดข้อมูลสำรอง (JSON)",
+    backup: {
+      title: "สำรองและนำเข้าข้อมูล",
+      note: "ดาวน์โหลดข้อมูลทั้งหมดเป็นไฟล์ JSON แล้วนำเข้ากลับมาได้ในบัญชีนี้หรือบัญชีอื่น",
+      download: "ดาวน์โหลดข้อมูลสำรอง", file: "ไฟล์สำรอง (.json)", submit: "นำเข้า",
+      replace: "ฉันเข้าใจว่าข้อมูลปัจจุบันในบัญชีนี้จะถูกแทนที่ทั้งหมด",
+      replaceHint: "บัญชี บัตร รายการ การลงทุน สินเชื่อ ประกัน และแผนเกษียณ จะถูกแทนด้วยข้อมูลในไฟล์ · ดาวน์โหลดข้อมูลสำรองของตอนนี้เก็บไว้ก่อน",
+      noFile: "เลือกไฟล์สำรองก่อน", tooBig: "ไฟล์ใหญ่เกิน 4 MB", notJson: "อ่านไฟล์ไม่ได้ · ต้องเป็นไฟล์ JSON ที่ดาวน์โหลดจากหน้านี้",
+      confirmNeeded: "ติ๊กยืนยันว่าจะแทนที่ข้อมูลปัจจุบันก่อน",
+      done: (accounts: number, txns: number, skipped: number) =>
+        `นำเข้าแล้ว · ${accounts} บัญชี ${txns.toLocaleString()} รายการ${skipped ? ` · ข้าม ${skipped} รายการที่ข้อมูลไม่ครบ` : ""}`,
+    },
     user: {
       title: "บัญชีผู้ใช้",
       demoNote: "นี่คือบัญชีทดลองใช้ที่ทุกคนใช้ร่วมกัน · ลองเพิ่ม แก้ไข หรือลบข้อมูลได้ตามสบาย แต่เปลี่ยนรหัสผ่านหรือลบบัญชีไม่ได้",
@@ -45,7 +56,18 @@ export const settingsMessages = defineMessages({
     action: { categoryAdded: "เพิ่มหมวดแล้ว", keysSaved: "บันทึกคีย์แล้ว" },
   },
   en: {
-    title: "Settings", backup: "Download backup (JSON)",
+    title: "Settings", backupDownload: "Download backup (JSON)",
+    backup: {
+      title: "Backup & restore",
+      note: "Download all your data as a JSON file and import it back into this account or another one.",
+      download: "Download backup", file: "Backup file (.json)", submit: "Import",
+      replace: "I understand this replaces all the data in this account",
+      replaceHint: "Accounts, cards, transactions, investments, loans, insurance and the retirement plan are replaced by the file's · download a backup of the current data first.",
+      noFile: "Choose a backup file first", tooBig: "The file is larger than 4 MB", notJson: "Couldn't read the file · it must be a JSON backup downloaded from this page",
+      confirmNeeded: "Tick the box to confirm replacing the current data first",
+      done: (accounts: number, txns: number, skipped: number) =>
+        `Imported · ${accounts} accounts, ${txns.toLocaleString()} transactions${skipped ? ` · skipped ${skipped} incomplete rows` : ""}`,
+    },
     user: {
       title: "Account",
       demoNote: "This is a shared demo account · feel free to add, edit or delete data, but its password and the account itself can't be changed.",

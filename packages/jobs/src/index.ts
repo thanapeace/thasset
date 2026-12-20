@@ -1,4 +1,5 @@
-import { type DB, exchangeRates, fxRates, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, USER_SETTING } from "@thasset/db";
+import { monthlyDueDates } from "@thasset/core";
+import { type DB, accounts, exchangeRates, fxRates, recurringTransfers, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, transactions, USER_SETTING } from "@thasset/db";
 import { fetchAllSecFunds, fetchSecDividends, fetchBotFx, fetchFxToThb, fetchGoogleQuote, fetchPriceSheet, fetchSecNav, fetchUsSymbols, type PriceSheet, type SecKey } from "@thasset/market";
 
 /**
@@ -18,7 +19,7 @@ export async function botConfig(db: DB): Promise<{ token: string | null }> {
   return { token };
 }
 
-const { and, eq, isNull, ne } = orm;
+const { and, eq, inArray, isNull, ne, sql } = orm;
 
 export interface JobResult {
   ok: boolean;
@@ -241,4 +242,52 @@ async function saveSecDividends(db: DB, projId: string, rows: Awaited<ReturnType
     await db.insert(secDividends).values({ projId, fundClass: d.fundClass, payDate: d.payDate, ...v })
       .onConflictDoUpdate({ target: [secDividends.projId, secDividends.fundClass, secDividends.payDate], set: v });
   }
+}
+
+/**
+ * Post standing monthly transfers that have come due (every user's, or only `userId`'s) as ordinary
+ * transfer transactions, catching up any missed months. Each schedule's new rows and its
+ * lastPostedDate move together in one DB transaction, and lastPostedDate only advances from the value
+ * read here, so two runs at once never post the same month twice. Schedules touching an archived
+ * account are left alone until it is restored.
+ */
+export async function postRecurringTransfers(db: DB, userId?: number, on = today()): Promise<JobResult> {
+  const list = await db.select().from(recurringTransfers).where(userId === undefined ? undefined : eq(recurringTransfers.userId, userId));
+  const failed: JobResult["failed"] = [];
+  let updated = 0;
+  const ids = [...new Set(list.flatMap((r) => [r.accountId, r.toAccountId]))];
+  const archived = new Set(
+    ids.length ? (await db.select({ id: accounts.id }).from(accounts).where(and(inArray(accounts.id, ids), eq(accounts.archived, true)))).map((a) => a.id) : [],
+  );
+  for (const r of list) {
+    const due = monthlyDueDates(r, r.lastPostedDate, on);
+    if (!due.length) continue;
+    if (archived.has(r.accountId) || archived.has(r.toAccountId)) {
+      failed.push({ name: r.note || `#${r.id}`, error: "account archived" });
+      continue;
+    }
+    try {
+      const posted = await db.transaction(async (tx) => {
+        const moved = await tx.update(recurringTransfers).set({ lastPostedDate: due.at(-1)! })
+          .where(and(eq(recurringTransfers.id, r.id), sql`${recurringTransfers.lastPostedDate} is not distinct from ${r.lastPostedDate}`))
+          .returning({ id: recurringTransfers.id });
+        if (!moved.length) return 0; // another run got there first
+        await tx.insert(transactions).values(due.map((date) => ({
+          userId: r.userId, date, kind: "transfer" as const, amount: r.amount, accountId: r.accountId, toAccountId: r.toAccountId, note: r.note,
+        })));
+        return due.length;
+      });
+      updated += posted;
+    } catch (e) {
+      failed.push({ name: r.note || `#${r.id}`, error: (e as Error).message });
+    }
+  }
+  const res: JobResult = {
+    ok: failed.length === 0,
+    updated,
+    failed,
+    message: `recurring transfers: ${updated} posted${failed.length ? `, ${failed.length} skipped` : ""}`,
+  };
+  if (updated || failed.length) await log(db, "recurring", res, userId);
+  return res;
 }

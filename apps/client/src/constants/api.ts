@@ -42,6 +42,10 @@ export const API = {
     CASHFLOW: (months: number) => `/transactions/cashflow${q({ months })}`,
     EXPENSE_BY_CATEGORY: (month: string) => `/transactions/expense-by-category${q({ month })}`,
   },
+  RECURRING: {
+    ROOT: "/recurring-transfers",
+    BY_ID: (id: number) => `/recurring-transfers/${id}`,
+  },
   HOLDINGS: {
     LIST: (includeArchived = false) => `/holdings${q({ includeArchived: includeArchived || undefined })}`,
     ROOT: "/holdings",
@@ -73,4 +77,5 @@ export const API = {
   },
   TAX: "/tax",
   EXPORT: "/export",
+  IMPORT: "/import",
 } as const;

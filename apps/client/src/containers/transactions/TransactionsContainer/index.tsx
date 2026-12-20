@@ -5,11 +5,12 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { DisplayMoney } from "@/components/DisplayMoney";
 import { Empty, PageHeader, Section, Stat } from "@/components/ui";
 import { num, noNegZero } from "@thasset/core";
-import type { AccountRow, CardRow, Category, CategoryTotal, Transaction } from "@thasset/shared";
-import { deleteTransaction } from "@/app/api/transactions/actions/transaction.action";
+import type { AccountRow, CardRow, Category, CategoryTotal, RecurringTransfer, Transaction } from "@thasset/shared";
+import { deleteRecurring, deleteTransaction } from "@/app/api/transactions/actions/transaction.action";
 import { API } from "@/constants/api";
 import { PATHS } from "@/constants/path";
 import { TxnForm } from "@/containers/transactions/TxnForm";
+import { RecurringForm } from "@/containers/transactions/RecurringForm";
 import { api } from "@/libs/api";
 import { todayISO } from "@/utils/date";
 import { Donut, chartColor } from "@/components/charts";
@@ -30,18 +31,19 @@ function shift(month: string, by: number) {
 /** rows per scroll step */
 const PAGE = 50;
 
-export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: string; q?: string; n?: string } }) {
+export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: string; rec?: string; q?: string; n?: string } }) {
   const locale = await getLocale();
   const t = await getMessages(transactionsMessages);
   const cm = await getMessages(common);
   const today = todayISO();
   const month = /^\d{4}-\d{2}$/.test(sp.m ?? "") ? sp.m! : today.slice(0, 7);
-  const [txns, accs, cards, cats, byCat] = await Promise.all([
+  const [txns, accs, cards, cats, byCat, recurring] = await Promise.all([
     api.get<Transaction[]>(API.TRANSACTIONS.LIST(month)),
     api.get<AccountRow[]>(API.ACCOUNTS.LIST(true)),
     api.get<CardRow[]>(API.CARDS.LIST(true)),
     api.get<Category[]>(API.CATEGORIES.LIST(true)),
     api.get<CategoryTotal[]>(API.TRANSACTIONS.EXPENSE_BY_CATEGORY(month)),
+    api.get<RecurringTransfer[]>(API.RECURRING.ROOT),
   ]);
   const accName = new Map(accs.map((a) => [a.id, a.name]));
   const cardName = new Map(cards.map((c) => [c.id, c.name]));
@@ -58,6 +60,10 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
   const editing = sp.edit ? txns.find((t) => t.id === Number(sp.edit)) : undefined;
   const activeAccs = accs.filter((a) => !a.archived || a.id === editing?.accountId || a.id === editing?.toAccountId);
   const activeCards = cards.filter((c) => !c.archived || c.id === editing?.cardId);
+  const editingRec = sp.rec ? recurring.find((x) => x.id === Number(sp.rec)) : undefined;
+  // running ones first (soonest next date), ended ones last
+  const recSorted = [...recurring].sort((a, b) => (a.nextDate ?? "9999").localeCompare(b.nextDate ?? "9999"));
+  const r = t.recurring;
 
   function describe(x: (typeof txns)[number]) {
     const card = (id: number) => x.cardLine === "cash" ? t.form.cashLine(cardName.get(id) ?? "?") : cardName.get(id) ?? "?";
@@ -98,6 +104,36 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
       <Section title={t.newTitle} className="mb-4">
         {form(undefined)}
       </Section>
+      {recurring.length ? (
+        <Section title={r.title(recurring.length)} className="mb-4">
+          <ul className="-my-2 divide-y divide-line">
+            {recSorted.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5" data-testid="recurring-row">
+                <span className="avatar" aria-hidden><Icon name="transactions" /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{x.note || `${accName.get(x.accountId) ?? "?"} → ${accName.get(x.toAccountId) ?? "?"}`}</div>
+                  <div className="truncate hint">
+                    {x.note ? `${accName.get(x.accountId) ?? "?"} → ${accName.get(x.toAccountId) ?? "?"} · ` : ""}
+                    {r.every(r.day(x.day))} · {x.nextDate ? r.next(formatDate(locale, x.nextDate)) : r.ended}
+                    {x.endDate ? ` · ${r.until(formatDate(locale, x.endDate))}` : ` · ${r.noEnd}`}
+                  </div>
+                </div>
+                <DisplayMoney value={num(x.amount)} className="text-sm font-medium" />
+                <div className="flex shrink-0 basis-full justify-end gap-1 sm:basis-auto">
+                  <Link href={`${PATHS.TRANSACTIONS}?m=${month}&rec=${x.id}`} className="btn-sm">{cm.edit}</Link>
+                  <DeleteButton action={deleteRecurring} id={x.id} label={r.stop} confirmText={r.stopConfirm} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {editingRec ? (
+        <Modal title={r.editTitle} closeHref={`${PATHS.TRANSACTIONS}?m=${month}`} closeLabel={cm.cancel} wide>
+          <RecurringForm initial={editingRec}
+            accounts={accs.filter((a) => !a.archived || a.id === editingRec.accountId || a.id === editingRec.toAccountId).map((a) => ({ id: a.id, name: a.name }))} />
+        </Modal>
+      ) : null}
       {editing ? (
         <Modal title={t.editTitle} closeHref={`${PATHS.TRANSACTIONS}?m=${month}`} closeLabel={cm.cancel} wide>
           {form(editing)}

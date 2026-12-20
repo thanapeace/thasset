@@ -211,6 +211,13 @@
       "when": 1797089547457,
       "tag": "0029_retirement_plan_saved_at",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797749011635,
+      "tag": "0030_recurring_transfers",
+      "breakpoints": true
     }
   ]
 }

@@ -64,8 +64,8 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
   const r = ret.result;
   const empty = accs.length === 0 && cards.length === 0 && hs.length === 0;
 
-  // cards: the one due soonest leads, the rest are a short list
-  const byDue = [...cards].sort((a, b) => (b.outstanding > 0 ? 1 : 0) - (a.outstanding > 0 ? 1 : 0) || a.nextDue.dueDate.localeCompare(b.nextDue.dueDate));
+  // cards: nearest due date first; the soonest leads, every other card is listed below it
+  const byDue = [...cards].sort((a, b) => a.nextDue.dueDate.localeCompare(b.nextDue.dueDate));
   const lead = byDue[0];
   const limit = cards.reduce((s, c) => s + Number(c.creditLimit), 0);
   const used = cards.reduce((s, c) => s + c.outstanding + c.installmentBalance, 0);
@@ -158,12 +158,18 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
                 </div>
                 <div className="mt-6 text-xs opacity-80">{t.outstanding}</div>
                 <div className="text-xl font-semibold"><DisplayMoney value={lead.outstanding + lead.cashOutstanding} /></div>
-                <div className="mt-1 text-xs opacity-80">{lead.outstanding > 0 ? t.dueOn(formatDate(locale, lead.nextDue.dueDate)) : lead.institution?.nameTh ?? ""}</div>
+                <div className="mt-1 text-xs opacity-80">{t.dueOn(formatDate(locale, lead.nextDue.dueDate))}</div>
               </div>
               {byDue.length > 1 ? (
                 <ul className="mt-3 space-y-1.5 text-sm">
-                  {byDue.slice(1, 3).map((c) => (
-                    <li key={c.id} className="flex justify-between gap-2"><span className="truncate text-ink-2">{c.name}</span><DisplayMoney value={c.outstanding + c.cashOutstanding} digits={0} /></li>
+                  {byDue.slice(1).map((c) => (
+                    <li key={c.id} className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-ink-2">{c.name}</span>
+                        <span className="hint block">{t.dueOn(formatDate(locale, c.nextDue.dueDate, { day: "numeric", month: "short" }))}</span>
+                      </span>
+                      <DisplayMoney value={c.outstanding + c.cashOutstanding} digits={0} />
+                    </li>
                   ))}
                 </ul>
               ) : null}
