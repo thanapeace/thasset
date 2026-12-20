@@ -26,8 +26,12 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
 }) {
   const t = useMessages(transactionsMessages).form;
   const cm = useMessages(common);
-  const form = useForm<{ kind: TxnInitial["kind"] }>({ defaultValues: { kind: initial?.kind ?? "expense" } });
+  const form = useForm<{ kind: TxnInitial["kind"]; repeat: boolean; date: string }>({ defaultValues: { kind: initial?.kind ?? "expense", repeat: false, date: initial?.date ?? today } });
   const kind = form.watch("kind");
+  // a new transfer can repeat every month (a standing transfer, with an optional end date)
+  const repeat = !initial && kind === "transfer" && form.watch("repeat");
+  const date = form.watch("date");
+  const r = useMessages(transactionsMessages).recurring;
   // "a:" bank account · "c:" credit card · "k:" a card's cash / loan line
   const cardKey = (id: number | null, line?: string) => `${line === "cash" ? "k" : "c"}:${id}`;
   const source = initial
@@ -50,7 +54,7 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
         ))}
       </div>
       <div className="grid-fluid-4">
-        <Field label={t.date}><Input className="input" type="date" name="date" defaultValue={initial?.date ?? today} required /></Field>
+        <Field label={repeat ? r.firstDate : t.date}><Input className="input" type="date" name="date" defaultValue={initial?.date ?? today} required /></Field>
         <Field label={t.amount}><Input className="input num" name="amount" inputMode="decimal" defaultValue={initial ? Number(initial.amount) : ""} placeholder="100" required autoFocus={!initial} /></Field>
         <Field label={t.source[kind]}>
           <Select className="input" name="source" defaultValue={source} required>
@@ -88,6 +92,20 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
           </Field>
         )}
       </div>
+      {!initial && kind === "transfer" ? (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <Input type="checkbox" name="repeat" />
+            <span>{t.repeat}{repeat && /^\d{4}-\d{2}-\d{2}$/.test(date) ? <span className="hint"> · {t.repeatHint(r.day(Number(date.slice(8, 10))))}</span> : null}</span>
+          </label>
+          {repeat ? (
+            <Field label={t.endDate}>
+              <Input className="input" type="date" name="endDate" min={date || undefined} />
+              <span className="mt-1 block hint">{t.endHint}</span>
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t.note} className="min-w-60 flex-1"><Input className="input" name="note" defaultValue={initial?.note ?? ""} placeholder={t.notePlaceholder} /></Field>
         <SubmitButton>{initial ? t.saveEdit : cm.save}</SubmitButton>

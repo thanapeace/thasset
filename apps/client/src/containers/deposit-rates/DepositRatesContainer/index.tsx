@@ -81,8 +81,11 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
     monthlyIncome: avg.income, monthlyExpense: avg.expense, marginalRate: tax.result.marginalRate, rates: options,
     emergencyMonths: EMERGENCY_MONTHS, maxLockMonths: MAX_LOCK_MONTHS,
   });
-  // what the user's deposits earn now (same tax rules as the advice)
-  const now = currentInterest(accounts, advice.interestTax);
+  // what the user's deposits earn now (same tax rules as the advice). Tax-free fixed deposits are left
+  // out: they pay only at maturity, and breaking one early forfeits the tax-free interest
+  const taxFreeFixed = accounts.filter((x) => x.type === "tax_free" && x.balance > 0);
+  const taxFreeFixedTotal = taxFreeFixed.reduce((s, x) => s + x.balance, 0);
+  const now = currentInterest(accounts.filter((x) => x.type !== "tax_free"), advice.interestTax);
   const nowRows = [...now.rows].sort((x, y) => y.balance - x.balance);
   // banks accrue daily: this month = yearly × days in the month / days in the year (365 or 366)
   const [thisYear, thisMonthNo] = today.split("-").map(Number) as [number, number];
@@ -246,6 +249,7 @@ export async function DepositRatesContainer({ sp }: { sp: Search }) {
             ) : null}
           </div>
         )}
+        {taxFreeFixed.length ? <p className="mt-3 hint">{a.excludesTaxFree(taxFreeFixed.length)} <DisplayMoney value={taxFreeFixedTotal} digits={0} /></p> : null}
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-sm">
           <span className="text-ink-2">
             {tax.saved ? a.taxChosen(pct(tax.result.marginalRate)) : a.taxLine(pct(tax.result.marginalRate))}

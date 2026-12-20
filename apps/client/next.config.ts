@@ -13,7 +13,8 @@ const config: NextConfig = {
   output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: root,
   transpilePackages: ["@thasset/core", "@thasset/shared"],
-  experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // 4mb: backup files restored from Settings (Vercel caps a request at 4.5 MB)
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   poweredByHeader: false,
   // the dev-only Next.js badge: top-right, clear of the sidebar footer (never shown in production)
   devIndicators: { position: "top-right" },

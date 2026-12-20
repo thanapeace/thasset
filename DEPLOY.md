@@ -66,6 +66,7 @@ API's internal `POST /v1/cron/<job>`. Each job is its own request, within the 5-
 | `funds`   | 04:45 daily         | SEC Thailand fund list (about 1.5 min)  |
 | `symbols` | 04:15 daily         | US stock / ETF list for ticker search   |
 | `cleanup` | 03:30 daily         | delete guests idle for `GUEST_TTL_DAYS` |
+| `recurring` | 00:05 daily       | post standing monthly transfers that are due |
 
 On the free plan a scheduled job runs at most once a day and may start up to an hour late. Prices can
 always be refreshed from inside the app.

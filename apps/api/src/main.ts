@@ -9,7 +9,8 @@ import { env } from "@/common/configs/configuration";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.useBodyParser("json", { limit: "2mb" });
+  // 4mb: a backup restored through POST /v1/import (Vercel caps a request at 4.5 MB)
+  app.useBodyParser("json", { limit: "4mb" });
   app.disable("x-powered-by");
   // Only the Next.js server (same host / compose network) calls the API; trust its X-Forwarded-For
   // so rate limits apply per visitor rather than to the client server's single address.

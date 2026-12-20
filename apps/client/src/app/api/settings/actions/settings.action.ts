@@ -72,3 +72,24 @@ export async function removePriceSheet() {
   await api.delete(API.SETTINGS.PRICE_SHEET);
   revalidatePath("/", "layout");
 }
+
+/** Restore a backup downloaded from Settings (the JSON from /export). Replaces this user's data. */
+const MAX_BACKUP = 4 * 1024 * 1024;
+export async function importBackup(_: ActionState, fd: FormData): Promise<ActionState> {
+  const t = (await getMessages(settingsMessages)).backup;
+  return guard(async () => {
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error(t.noFile);
+    if (file.size > MAX_BACKUP) throw new Error(t.tooBig);
+    if (fd.get("confirm") !== "on") throw new Error(t.confirmNeeded);
+    let data: unknown;
+    try {
+      data = JSON.parse(await file.text());
+    } catch {
+      throw new Error(t.notJson);
+    }
+    const r = await api.post<{ counts: Record<string, number>; skipped: number }>(API.IMPORT, data);
+    revalidatePath("/", "layout");
+    return t.done(r.counts.accounts ?? 0, r.counts.transactions ?? 0, r.skipped);
+  });
+}

@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { Cron } from "croner";
 import type { DB } from "@thasset/db";
-import { refreshAllPrices, refreshBotFx, refreshSecFunds, refreshUsSymbols } from "@thasset/jobs";
+import { postRecurringTransfers, refreshAllPrices, refreshBotFx, refreshSecFunds, refreshUsSymbols } from "@thasset/jobs";
 import { exchangeRates, orm, secFunds, symbols } from "@thasset/db";
 import { env } from "@/common/configs/configuration";
 import { AuthService } from "@/auth/auth.service";
 import { DATABASE } from "@/common/database/database.module";
 
-export const CRON_JOBS = ["prices", "fx", "funds", "symbols", "cleanup"] as const;
+export const CRON_JOBS = ["prices", "fx", "funds", "symbols", "cleanup", "recurring"] as const;
 export type CronJob = (typeof CRON_JOBS)[number];
 
 /** Scheduled refresh of prices, FX and BOT deposit rates (REFRESH_CRON, "off" disables). */
@@ -19,6 +19,7 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
   private symbolsJob: Cron | null = null;
   private fxJob: Cron | null = null;
   private fundsJob: Cron | null = null;
+  private recurringJob: Cron | null = null;
 
   constructor(@Inject(DATABASE) private readonly db: DB, private readonly auth: AuthService) {}
 
@@ -36,6 +37,9 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
     // daily: SEC Thailand fund list for fund search
     this.fundsJob = new Cron("45 4 * * *", { timezone: env.timezone, protect: true }, () => this.refreshFunds());
     void this.refreshFundsIfStale();
+    // daily, just after midnight: post standing monthly transfers that are due (and catch up on start)
+    this.recurringJob = new Cron("5 0 * * *", { timezone: env.timezone, protect: true }, () => this.postRecurring());
+    void this.postRecurring();
     // daily: drop guest accounts nobody has opened for GUEST_TTL_DAYS
     this.cleanup = new Cron("30 3 * * *", { timezone: env.timezone, protect: true }, async () => {
       const n = await this.auth.deleteStaleGuests().catch((e) => (this.logger.error(e), 0));
@@ -56,6 +60,7 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
     this.symbolsJob?.stop();
     this.fxJob?.stop();
     this.fundsJob?.stop();
+    this.recurringJob?.stop();
   }
 
   private async refreshSymbols() {
@@ -79,6 +84,11 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
   private async refreshFxIfStale() {
     const [row] = await this.db.select({ latest: orm.max(exchangeRates.date) }).from(exchangeRates).catch(() => [{ latest: null }]);
     if (!row?.latest || Date.now() - new Date(`${row.latest}T00:00:00Z`).getTime() > 3 * 86_400_000) await this.refreshFx();
+  }
+
+  private async postRecurring() {
+    const r = await postRecurringTransfers(this.db).catch((e) => ({ message: `recurring transfers crashed: ${(e as Error).message}` }));
+    this.logger.log(r.message);
   }
 
   private async refreshFunds() {
@@ -109,6 +119,8 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
         return (await refreshUsSymbols(this.db)).message;
       case "cleanup":
         return `removed ${await this.auth.deleteStaleGuests()} inactive guest account(s)`;
+      case "recurring":
+        return (await postRecurringTransfers(this.db)).message;
     }
   }
 

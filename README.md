@@ -25,7 +25,7 @@ API: routes under `/v1` (Bearer token from `POST /v1/auth/login`; `POST /v1/auth
 interactive docs at <http://localhost:3130/swagger>. Responses are `{ data, message, statusCode, timestamp }`.
 Each app has its own Dockerfile (`apps/api/Dockerfile`, `apps/client/Dockerfile`), built from the repo root with `turbo prune`.
 
-Backup: Settings → "ดาวน์โหลดข้อมูลสำรอง", or `docker compose exec db pg_dump -U thasset thasset > backup.sql`.
+Backup: Settings → "สำรองและนำเข้าข้อมูล" (download a JSON backup, or import one to replace the account's data), or `docker compose exec db pg_dump -U thasset thasset > backup.sql`.
 
 ## Deploy
 

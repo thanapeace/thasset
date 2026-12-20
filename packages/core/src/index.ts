@@ -12,3 +12,4 @@ export * from "./rate-tiers";
 export * from "./names";
 export * from "./mix";
 export * from "./insurance";
+export * from "./recurring";

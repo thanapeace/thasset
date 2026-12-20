@@ -173,6 +173,9 @@ importers:
 
   packages/jobs:
     dependencies:
+      '@thasset/core':
+        specifier: workspace:*
+        version: link:../core
       '@thasset/db':
         specifier: workspace:*
         version: link:../db

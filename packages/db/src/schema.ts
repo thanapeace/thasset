@@ -130,6 +130,27 @@ export const transactions = pgTable("transactions", {
   createdAt: created(),
 }, (t) => [index("transactions_user_date").on(t.userId, t.date), index("transactions_account").on(t.accountId), index("transactions_card").on(t.cardId)]);
 
+/**
+ * A standing monthly transfer between two of the user's accounts. A daily job posts it as an ordinary
+ * transfer transaction on `day` of each month (the month's last day when it is shorter), from
+ * `startDate` up to `endDate` (null = no end). `lastPostedDate` is the last date posted, so a missed
+ * run catches up and nothing posts twice.
+ */
+export const recurringTransfers = pgTable("recurring_transfers", {
+  id: serial("id").primaryKey(),
+  userId: owner(),
+  accountId: integer("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  toAccountId: integer("to_account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  amount: money("amount").notNull(),
+  /** 1–31; 31 = the last day of every month */
+  day: integer("day").notNull(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  note: text("note"),
+  lastPostedDate: date("last_posted_date", { mode: "string" }),
+  createdAt: created(),
+}, (t) => [index("recurring_transfers_user").on(t.userId)]);
+
 export const loans = pgTable("loans", {
   id: serial("id").primaryKey(),
   userId: owner(),
