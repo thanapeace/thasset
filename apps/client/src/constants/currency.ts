@@ -25,3 +25,9 @@ export const CURRENCY_NAME_TH: Record<DisplayCurrency, string> = {
   THB: "บาท", USD: "ดอลลาร์", EUR: "ยูโร", JPY: "เยน", GBP: "ปอนด์", CNY: "หยวน",
   SGD: "ดอลลาร์สิงคโปร์", HKD: "ดอลลาร์ฮ่องกง", AUD: "ดอลลาร์ออสเตรเลีย",
 };
+
+/** Currencies an account or a card charge can be in: baht plus those the Bank of Thailand publishes a rate for. */
+export const MONEY_CURRENCIES = [
+  "THB", "USD", "EUR", "JPY", "GBP", "CNY", "SGD", "HKD", "AUD", "CHF", "CAD", "NZD",
+  "MYR", "IDR", "PHP", "INR", "BND", "DKK", "NOK", "SEK",
+] as const;

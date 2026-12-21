@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { CARD_MIN_FLOOR, CARD_RATE_CAP, CASH_LINE_RATE_CAP, cardMinPercent, cycleFor, minimumPayoff, num as toNum, type CardCycle } from "@thasset/core";
+import { CARD_MIN_FLOOR, CARD_RATE_CAP, CASH_LINE_RATE_CAP, cardMinPercent, cycleFor, minimumPayoff, pendingStatements, num as toNum, type CardCycle } from "@thasset/core";
 import { creditCards, orm, transactions, type DB } from "@thasset/db";
 import { DATABASE } from "@/common/database/database.module";
 import { type Body, fail, num, optInt, optNum, optPct, str } from "@/common/utils/body";
@@ -58,8 +58,28 @@ export class CardsService {
       const installmentBalance = cardLoans.reduce((s, l) => s + l.status.balance + l.status.remainingInterest, 0);
       const installmentMonthly = cardLoans.reduce((s, l) => s + l.status.payment, 0);
       const cycle = cycleFor(today, c.statementDay, c.dueDay);
-      // the due date of the next statement (always after it), not of the one already closed
-      const due = cycle;
+      // the bill to pay next: while a closed statement's due date hasn't passed, that statement (between
+      // cut-off and due date), even once paid (then its amount is 0); with two open, the older one still
+      // owing. Only after the due date does the card move on to the open cycle. The starting balance
+      // counts as already billed (a card added between cut-off and due date owes it on this statement).
+      // A statement marked paid (paidStatementDate) counts as paid, without changing what the card owes.
+      const pending = pendingStatements(today, c.statementDay, c.dueDay);
+      let due = pending[0] ?? cycle;
+      let nextDueAmount: number | null = pending.length ? 0 : null;
+      for (const st of pending) {
+        const end = isoDate(st.statementDate);
+        if (c.paidStatementDate && end <= c.paidStatementDate) continue;
+        const [row] = await d.select({
+          billed: sql<string>`coalesce(sum(case when ${transactions.date} <= ${end} then (case when ${transactions.kind} in ('expense','transfer') then 1 else -1 end) * ${transactions.amount} end), 0)`,
+          paidSince: sql<string>`coalesce(sum(case when ${transactions.date} > ${end} and ${transactions.kind} in ('income','card_payment') then ${transactions.amount} end), 0)`,
+        }).from(transactions).where(and(mine, eq(transactions.cardId, c.id), eq(transactions.cardLine, "credit")));
+        const left = toNum(c.openingBalance) + toNum(row?.billed) - toNum(row?.paidSince);
+        if (left > 0.005) {
+          due = st;
+          nextDueAmount = Math.round(left * 100) / 100;
+          break;
+        }
+      }
       const [spent] = await d.select({ total: sum(transactions.amount) }).from(transactions).where(and(
         mine, eq(transactions.cardId, c.id), eq(transactions.cardLine, "credit"), eq(transactions.kind, "expense"),
         gte(transactions.date, isoDate(cycle.periodStart)),
@@ -75,6 +95,7 @@ export class CardsService {
         utilization: limit > 0 ? (outstanding + installmentBalance) / limit : 0,
         cycle: cycleDto(cycle),
         nextDue: cycleDto(due),
+        nextDueAmount,
         cycleSpent: toNum(spent?.total),
         loans: cardLoans,
         // paying only the minimum (BOT rules): this month's interest, months to clear, interest in total
@@ -122,6 +143,14 @@ export class CardsService {
   async update(uid: number, id: number, b: Body) {
     const data = await this.read(uid, b);
     return found(await this.db.update(creditCards).set(data).where(this.own(uid, id)).returning({ id: creditCards.id }), tr("บัตร", "Card"));
+  }
+
+  /** Mark a statement paid (status only), or clear the mark with null. */
+  async markStatementPaid(uid: number, id: number, b: Body) {
+    const raw = b.statementDate;
+    const date = raw === null || raw === "" || raw === undefined ? null : String(raw);
+    if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(tr("วันตัดรอบไม่ถูกต้อง", "Invalid statement date"));
+    return found(await this.db.update(creditCards).set({ paidStatementDate: date }).where(this.own(uid, id)).returning({ id: creditCards.id }), tr("บัตร", "Card"));
   }
 
   async toggleArchive(uid: number, id: number) {

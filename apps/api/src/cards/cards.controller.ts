@@ -24,6 +24,11 @@ export class CardsController {
     return this.service.update(uid, id, body);
   }
 
+  @Patch(":id/statement-paid")
+  markStatementPaid(@Uid() uid: number, @Param("id", ParseIntPipe) id: number, @Body() body: B) {
+    return this.service.markStatementPaid(uid, id, body);
+  }
+
   @Patch(":id/toggle-archive")
   toggleArchive(@Uid() uid: number, @Param("id", ParseIntPipe) id: number) {
     return this.service.toggleArchive(uid, id);

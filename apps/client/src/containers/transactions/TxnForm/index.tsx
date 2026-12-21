@@ -9,35 +9,55 @@ import { common } from "@/i18n";
 import { useMessages } from "@/i18n/client";
 import { transactionsMessages } from "../messages";
 import { Input, Select } from "@/components/Field";
+import { MONEY_CURRENCIES } from "@/constants/currency";
 
 type Opt = { id: number; name: string };
+/** an account and the currency its amounts are in */
+type AccOpt = Opt & { currency: string };
 /** a card, and whether it has a cash / loan line */
 type CardOpt = Opt & { hasCash: boolean };
 type Cat = { id: number; name: string; kind: "income" | "expense"; icon: string };
 export type TxnInitial = {
   id: number; kind: "income" | "expense" | "transfer" | "card_payment"; date: string; amount: string;
   accountId: number | null; cardId: number | null; cardLine?: "credit" | "cash"; toAccountId: number | null; categoryId: number | null; note: string | null;
+  toAmount?: string | null; foreignAmount?: string | null; foreignCurrency?: string | null;
 };
 
 const KINDS = ["expense", "income", "transfer", "card_payment"] as const;
 
 export function TxnForm({ accounts, cards, categories, initial, today }: {
-  accounts: Opt[]; cards: CardOpt[]; categories: Cat[]; initial?: TxnInitial; today: string;
+  accounts: AccOpt[]; cards: CardOpt[]; categories: Cat[]; initial?: TxnInitial; today: string;
 }) {
   const t = useMessages(transactionsMessages).form;
   const cm = useMessages(common);
-  const form = useForm<{ kind: TxnInitial["kind"]; repeat: boolean; date: string }>({ defaultValues: { kind: initial?.kind ?? "expense", repeat: false, date: initial?.date ?? today } });
-  const kind = form.watch("kind");
-  // a new transfer can repeat every month (a standing transfer, with an optional end date)
-  const repeat = !initial && kind === "transfer" && form.watch("repeat");
-  const date = form.watch("date");
-  const r = useMessages(transactionsMessages).recurring;
   // "a:" bank account · "c:" credit card · "k:" a card's cash / loan line
   const cardKey = (id: number | null, line?: string) => `${line === "cash" ? "k" : "c"}:${id}`;
   const source = initial
     ? initial.kind === "card_payment" ? `a:${initial.accountId}`
       : initial.cardId ? cardKey(initial.cardId, initial.cardLine) : `a:${initial.accountId}`
     : "";
+  const form = useForm<{ kind: TxnInitial["kind"]; repeat: boolean; date: string; source: string; toAccountId: string; foreignCurrency: string }>({
+    defaultValues: {
+      kind: initial?.kind ?? "expense", repeat: false, date: initial?.date ?? today, source,
+      toAccountId: initial?.toAccountId ? String(initial.toAccountId) : "", foreignCurrency: initial?.foreignCurrency ?? "THB",
+    },
+  });
+  const kind = form.watch("kind");
+  // currencies: an account's entries are in its currency; cards bill in baht, a card charge may be foreign
+  const curOf = (key: string) => key.startsWith("a:") ? accounts.find((a) => `a:${a.id}` === key)?.currency ?? "THB" : "THB";
+  const src = form.watch("source");
+  const fromCur = curOf(src);
+  const toCur = kind === "transfer" ? curOf(`a:${form.watch("toAccountId")}`) : fromCur;
+  const onCard = src.startsWith("c:") && (kind === "expense" || kind === "income");
+  const foreign = onCard ? form.watch("foreignCurrency") : "THB";
+  const amountCur = onCard ? foreign : fromCur;
+  // card payments: baht accounts only (cards bill in baht)
+  const payFrom = kind === "card_payment" ? accounts.filter((a) => a.currency === "THB") : accounts;
+  // a new income, expense or transfer can repeat every month (with an optional end date)
+  const canRepeat = !initial && kind !== "card_payment";
+  const repeat = canRepeat && form.watch("repeat");
+  const date = form.watch("date");
+  const r = useMessages(transactionsMessages).recurring;
   const cashCards = cards.filter((c) => c.hasCash);
   const cats = categories.filter((c) => c.kind === (kind === "income" ? "income" : "expense"));
 
@@ -55,11 +75,14 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
       </div>
       <div className="grid-fluid-4">
         <Field label={repeat ? r.firstDate : t.date}><Input className="input" type="date" name="date" defaultValue={initial?.date ?? today} required /></Field>
-        <Field label={t.amount}><Input className="input num" name="amount" inputMode="decimal" defaultValue={initial ? Number(initial.amount) : ""} placeholder="100" required autoFocus={!initial} /></Field>
+        <Field label={amountCur === "THB" ? t.amount : `${t.amount} (${amountCur})`}>
+          <Input className="input num" name="amount" inputMode="decimal" required autoFocus={!initial} placeholder="100"
+            defaultValue={initial ? Number(initial.foreignAmount ?? initial.amount) : ""} />
+        </Field>
         <Field label={t.source[kind]}>
-          <Select className="input" name="source" defaultValue={source} required>
+          <Select className="input" name="source" required>
             <option value="" disabled>{t.choose}</option>
-            <optgroup label={t.accounts}>{accounts.map((a) => <option key={a.id} value={`a:${a.id}`}>{a.name}</option>)}</optgroup>
+            <optgroup label={t.accounts}>{payFrom.map((a) => <option key={a.id} value={`a:${a.id}`}>{a.name}{a.currency === "THB" ? "" : ` · ${a.currency}`}</option>)}</optgroup>
             {kind === "expense" || kind === "income" ? (
               <optgroup label={kind === "income" ? t.cardsRefund : t.cards}>{cards.map((c) => <option key={c.id} value={`c:${c.id}`}>{c.name}</option>)}</optgroup>
             ) : null}
@@ -70,9 +93,9 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
         </Field>
         {kind === "transfer" ? (
           <Field label={t.toAccount}>
-            <Select className="input" name="toAccountId" defaultValue={initial?.toAccountId ?? ""} required>
+            <Select className="input" name="toAccountId" required>
               <option value="" disabled>{t.choose}</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.currency === "THB" ? "" : ` · ${a.currency}`}</option>)}
             </Select>
           </Field>
         ) : kind === "card_payment" ? (
@@ -92,7 +115,30 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
           </Field>
         )}
       </div>
-      {!initial && kind === "transfer" ? (
+      {kind === "transfer" && toCur !== fromCur ? (
+        <div className="grid-fluid-4">
+          <Field label={t.toAmount(toCur)}>
+            <Input className="input num" name="toAmount" inputMode="decimal" defaultValue={initial?.toAmount ? Number(initial.toAmount) : ""} />
+            <span className="mt-1 block hint">{t.convertHint}</span>
+          </Field>
+        </div>
+      ) : null}
+      {onCard ? (
+        <div className="grid-fluid-4">
+          <Field label={t.chargeCurrency}>
+            <Select className="input" name="foreignCurrency">
+              {MONEY_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </Field>
+          {foreign !== "THB" ? (
+            <Field label={t.thbBilled}>
+              <Input className="input num" name="thbAmount" inputMode="decimal" defaultValue={initial?.foreignAmount ? Number(initial.amount) : ""} />
+              <span className="mt-1 block hint">{t.convertHint}</span>
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
+      {canRepeat ? (
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-h-10 items-center gap-2 text-sm">
             <Input type="checkbox" name="repeat" />

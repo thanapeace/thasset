@@ -25,6 +25,7 @@ export const API = {
     ROOT: "/cards",
     BY_ID: (id: number) => `/cards/${id}`,
     TOGGLE_ARCHIVE: (id: number) => `/cards/${id}/toggle-archive`,
+    STATEMENT_PAID: (id: number) => `/cards/${id}/statement-paid`,
   },
   INSURANCE: {
     ROOT: "/insurance",

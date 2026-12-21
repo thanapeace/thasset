@@ -10,7 +10,7 @@ export const accountsMessages = defineMessages({
     },
     editing: (name: string) => `แก้ไข: ${name}`,
     add: "เพิ่มบัญชี",
-    list: {
+    list: { noRate: "ยังไม่มีอัตราแลกเปลี่ยน",
       title: "บัญชีทั้งหมด", hideArchived: "ซ่อนบัญชีที่ปิดแล้ว", showArchived: "แสดงบัญชีที่ปิดแล้ว",
       empty: "ยังไม่มีบัญชี — เพิ่มบัญชีแรกด้านบน",
       account: "บัญชี", bank: "ธนาคาร", type: "ประเภท", interest: "ดอกเบี้ย", balance: "ยอดคงเหลือ",
@@ -36,7 +36,7 @@ export const accountsMessages = defineMessages({
     },
     form: {
       name: "ชื่อบัญชี", namePlaceholder: "เช่น บัญชีเงินเดือน", institution: "ธนาคาร / สถาบัน", unspecified: "— ไม่ระบุ —",
-      type: "ประเภท", openingBalance: "ยอดยกมา (บาท)", asOf: "ณ วันที่", rate: "ดอกเบี้ย/ปี (%)", note: "หมายเหตุ", notePlaceholder: "เช่น เงินสำรองฉุกเฉิน",
+      type: "ประเภท", openingBalance: "ยอดยกมา", currency: "สกุลเงิน", currencyHint: "เปลี่ยนได้เมื่อบัญชียังไม่มีรายการ", asOf: "ณ วันที่", rate: "ดอกเบี้ย/ปี (%)", note: "หมายเหตุ", notePlaceholder: "เช่น เงินสำรองฉุกเฉิน",
       saveEdit: "บันทึกการแก้ไข", add: "เพิ่มบัญชี",
       product: "ผลิตภัณฑ์", manual: "บัญชีอื่น (กรอกดอกเบี้ยเอง)", pickBank: "ไม่มีธนาคาร: เลือกประเภทเงิน",
       groups: { savings: "ออมทรัพย์", digital_savings: "ออมทรัพย์ดิจิทัล", fixed: "ฝากประจำ", special_fixed: "ฝากประจำพิเศษ", tax_free: "ฝากประจำปลอดภาษี" } as Record<string, string>,
@@ -55,7 +55,7 @@ export const accountsMessages = defineMessages({
     },
     editing: (name: string) => `Edit: ${name}`,
     add: "Add account",
-    list: {
+    list: { noRate: "No exchange rate yet",
       title: "All accounts", hideArchived: "Hide closed accounts", showArchived: "Show closed accounts",
       empty: "No accounts yet — add your first one above",
       account: "Account", bank: "Bank", type: "Type", interest: "Interest", balance: "Balance",
@@ -81,7 +81,7 @@ export const accountsMessages = defineMessages({
     },
     form: {
       name: "Account name", namePlaceholder: "e.g. Salary account", institution: "Bank / institution", unspecified: "— Unspecified —",
-      type: "Type", openingBalance: "Opening balance (THB)", asOf: "As of", rate: "Interest per year (%)", note: "Note", notePlaceholder: "e.g. Emergency fund",
+      type: "Type", openingBalance: "Opening balance", currency: "Currency", currencyHint: "Can change only while the account has no transactions", asOf: "As of", rate: "Interest per year (%)", note: "Note", notePlaceholder: "e.g. Emergency fund",
       saveEdit: "Save changes", add: "Add account",
       product: "Product", manual: "Other account (enter the rate myself)", pickBank: "No bank: choose the kind of money",
       groups: { savings: "Savings", digital_savings: "Digital savings", fixed: "Fixed deposit", special_fixed: "Special fixed deposit", tax_free: "Tax-free fixed deposit" } as Record<string, string>,

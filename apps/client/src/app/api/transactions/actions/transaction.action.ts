@@ -11,11 +11,12 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   const t = (await getMessages(transactionsMessages)).action;
   return guard(async () => {
     const id = formId(fd);
-    // a new transfer marked "every month" becomes a standing transfer (its first one posts when due)
-    if (!id && fd.get("kind") === "transfer" && fd.get("repeat") === "on") {
+    // a new income / expense / transfer marked "every month" becomes a monthly schedule (posted when due)
+    const kind = fd.get("kind");
+    if (!id && kind !== "card_payment" && fd.get("repeat") === "on") {
       const source = String(fd.get("source") ?? "");
-      if (!source.startsWith("a:")) throw new Error(t.repeatNeedsAccount);
-      await api.post(API.RECURRING.ROOT, { ...formBody(fd), accountId: source.slice(2) });
+      if (!source.startsWith("a:") && !(kind === "expense" && source.startsWith("c:"))) throw new Error(t.repeatNeedsAccount);
+      await api.post(API.RECURRING.ROOT, formBody(fd));
       revalidatePath("/", "layout");
       return t.repeatSaved;
     }
@@ -26,7 +27,7 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
   });
 }
 
-/** Edit a standing transfer (changes apply to transfers not yet posted). */
+/** Edit a monthly schedule (changes apply to transfers not yet posted). */
 export async function saveRecurring(_: ActionState, fd: FormData): Promise<ActionState> {
   const t = (await getMessages(transactionsMessages)).action;
   return guard(async () => {
@@ -38,7 +39,7 @@ export async function saveRecurring(_: ActionState, fd: FormData): Promise<Actio
   });
 }
 
-/** Stop a standing transfer; what it already posted stays. */
+/** Stop a monthly schedule; what it already posted stays. */
 export async function deleteRecurring(fd: FormData) {
   const id = formId(fd);
   if (!id) return;

@@ -27,12 +27,30 @@ export function cycleFor(on: Date, statementDay: number, dueDay: number): CardCy
   return { statementDate, dueDate, periodStart };
 }
 
-/** Next due date on or after `today` for the most recent closed statement. */
-export function nextDue(today: Date, statementDay: number, dueDay: number): CardCycle {
+/**
+ * Statements already closed (statement day before `today`) whose due date hasn't passed, oldest first.
+ * Usually one, between the cut-off and the due date; two when the due day falls after the next
+ * cut-off (statement 3rd, due 23rd: on 10 Jan both 3 Dec → 23 Jan and 3 Jan → 23 Feb are open).
+ */
+export function pendingStatements(today: Date, statementDay: number, dueDay: number): CardCycle[] {
+  const day = startOfDay(today);
   const current = cycleFor(today, statementDay, dueDay);
-  const prevStatement = clampDay(current.statementDate.getFullYear(), current.statementDate.getMonth() - 1, statementDay);
-  const prev = cycleFor(prevStatement, statementDay, dueDay);
-  return prev.dueDate >= startOfDay(today) ? prev : current;
+  const out: CardCycle[] = [];
+  // a due date is at most two months after its statement, so looking back three statements is enough
+  for (let back = 3; back >= 1; back--) {
+    const st = clampDay(current.statementDate.getFullYear(), current.statementDate.getMonth() - back, statementDay);
+    const c = cycleFor(st, statementDay, dueDay);
+    if (c.statementDate < day && c.dueDate >= day) out.push(c);
+  }
+  return out;
+}
+
+/**
+ * The next payment date by the calendar alone: the oldest closed statement not yet due, else the
+ * open cycle. (The API also skips statements already paid off.)
+ */
+export function nextDue(today: Date, statementDay: number, dueDay: number): CardCycle {
+  return pendingStatements(today, statementDay, dueDay)[0] ?? cycleFor(today, statementDay, dueDay);
 }
 
 function startOfDay(d: Date): Date {

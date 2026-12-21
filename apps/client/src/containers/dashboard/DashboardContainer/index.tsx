@@ -64,9 +64,20 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
   const r = ret.result;
   const empty = accs.length === 0 && cards.length === 0 && hs.length === 0;
 
-  // cards: nearest due date first; the soonest leads, every other card is listed below it
-  const byDue = [...cards].sort((a, b) => a.nextDue.dueDate.localeCompare(b.nextDue.dueDate));
+  // cards: those with a closed statement still to pay come first (soonest due date first); then the rest
+  // (bill already paid, or still before the cut-off) by their next cut-off. The soonest leads, all are listed.
+  const toPay = (c: CardRow) => (c.nextDueAmount ?? 0) > 0;
+  const sortDate = (c: CardRow) => (toPay(c) ? c.nextDue.dueDate : c.cycle.statementDate);
+  const byDue = [...cards].sort((a, b) => Number(toPay(b)) - Number(toPay(a)) || sortDate(a).localeCompare(sortDate(b)));
   const lead = byDue[0];
+  /** what a card's line says: the bill to pay and its due date, else what it owes and its next cut-off */
+  const cardLine = (c: CardRow, short = false) => {
+    const fmt = (d: string) => formatDate(locale, d, short ? { day: "numeric", month: "short" } : undefined);
+    if (toPay(c)) return { label: t.toPay, amount: c.nextDueAmount!, sub: t.dueOn(fmt(c.nextDue.dueDate)) };
+    const cut = t.nextCut(fmt(c.cycle.statementDate));
+    return { label: t.outstanding, amount: c.outstanding + c.cashOutstanding, sub: c.nextDueAmount === 0 ? `${t.billPaid} · ${cut}` : cut };
+  };
+  const leadLine = lead ? cardLine(lead) : null;
   const limit = cards.reduce((s, c) => s + Number(c.creditLimit), 0);
   const used = cards.reduce((s, c) => s + c.outstanding + c.installmentBalance, 0);
 
@@ -156,21 +167,24 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
                   <span className="font-medium">{lead.name}</span>
                   <Icon name="card" className="size-5 opacity-80" />
                 </div>
-                <div className="mt-6 text-xs opacity-80">{t.outstanding}</div>
-                <div className="text-xl font-semibold"><DisplayMoney value={lead.outstanding + lead.cashOutstanding} /></div>
-                <div className="mt-1 text-xs opacity-80">{t.dueOn(formatDate(locale, lead.nextDue.dueDate))}</div>
+                <div className="mt-6 text-xs opacity-80">{leadLine!.label}</div>
+                <div className="text-xl font-semibold"><DisplayMoney value={leadLine!.amount} /></div>
+                <div className="mt-1 text-xs opacity-80">{leadLine!.sub}</div>
               </div>
               {byDue.length > 1 ? (
                 <ul className="mt-3 space-y-1.5 text-sm">
-                  {byDue.slice(1).map((c) => (
-                    <li key={c.id} className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0">
-                        <span className="block truncate text-ink-2">{c.name}</span>
-                        <span className="hint block">{t.dueOn(formatDate(locale, c.nextDue.dueDate, { day: "numeric", month: "short" }))}</span>
-                      </span>
-                      <DisplayMoney value={c.outstanding + c.cashOutstanding} digits={0} />
-                    </li>
-                  ))}
+                  {byDue.slice(1).map((c) => {
+                    const line = cardLine(c, true);
+                    return (
+                      <li key={c.id} className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="block truncate text-ink-2">{c.name}</span>
+                          <span className="hint block">{line.sub}</span>
+                        </span>
+                        <DisplayMoney value={line.amount} digits={0} />
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : null}
               <div className="mt-auto pt-4">
@@ -234,7 +248,8 @@ export async function DashboardContainer({ sp }: { sp: { range?: string } }) {
                       <span className="block hint">{formatDate(locale, x.date, { day: "numeric", month: "short" })}</span>
                     </span>
                     <span className="text-right">
-                      <DisplayMoney value={sign === 0 ? num(x.amount) : sign * num(x.amount)} signed={sign !== 0} digits={0} className="block text-sm font-medium" />
+                      <DisplayMoney value={sign === 0 ? num(x.amount) : sign * num(x.amount)} signed={sign !== 0} digits={0} className="block text-sm font-medium"
+                        currency={x.accountId ? accs.find((a) => a.id === x.accountId)?.currency : undefined} />
                       <span className="block hint">{t.kinds[x.kind]}</span>
                     </span>
                   </li>

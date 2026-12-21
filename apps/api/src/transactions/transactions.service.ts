@@ -3,12 +3,15 @@ import { num as toNum } from "@thasset/core";
 import { accounts, categories, creditCards, orm, transactions, type DB } from "@thasset/db";
 import { CategoriesService } from "@/categories/categories.service";
 import { DATABASE } from "@/common/database/database.module";
-import { type Body, fail, num, optInt, optStr, str } from "@/common/utils/body";
+import { type Body, fail, num, optInt, optNum, optStr, str } from "@/common/utils/body";
+import { thbRate } from "@thasset/jobs";
 import { monthRange } from "@/common/utils/date";
 import { found, ownedOr404 } from "@/common/utils/owner";
 import { tr } from "@/common/i18n/locale";
 
-const { and, desc, eq, gte, lt, or, sql, sum } = orm;
+const { and, desc, eq, gte, inArray, lt, or, sql, sum } = orm;
+/** THB value of an entry: amount_thb for an account in another currency */
+const thb = sql<string>`sum(coalesce(${transactions.amountThb}, ${transactions.amount}))`;
 const KINDS = ["income", "expense", "transfer", "card_payment"] as const;
 
 export function assertMonth(month: string | undefined): string {
@@ -38,7 +41,7 @@ export class TransactionsService {
     const rows = await this.db.select({
       month: sql<string>`to_char(${transactions.date}, 'YYYY-MM')`,
       kind: transactions.kind,
-      total: sum(transactions.amount),
+      total: thb,
     }).from(transactions)
       .where(and(eq(transactions.userId, uid), gte(transactions.date, from), sql`${transactions.kind} in ('income','expense')`))
       .groupBy(sql`1`, transactions.kind);
@@ -59,7 +62,7 @@ export class TransactionsService {
   async expenseByCategory(uid: number, month: string) {
     const { start, end } = monthRange(month);
     const [rows, cats] = await Promise.all([
-      this.db.select({ categoryId: transactions.categoryId, total: sum(transactions.amount) })
+      this.db.select({ categoryId: transactions.categoryId, total: thb })
         .from(transactions)
         .where(and(eq(transactions.userId, uid), eq(transactions.kind, "expense"), gte(transactions.date, start), lt(transactions.date, end)))
         .groupBy(transactions.categoryId),
@@ -120,7 +123,50 @@ export class TransactionsService {
       if (card && Number(card.cashLimit) <= 0) fail(tr("บัตรนี้ไม่มีวงเงินสด · ตั้งวงเงินสดที่หน้าบัตรเครดิตก่อน", "This card has no cash line · set one on the Cards page first"));
     }
     if (!cardId) cardLine = "credit";
-    return { kind, date, amount: String(amount), accountId, cardId, cardLine, toAccountId, categoryId, note: optStr(b, "note") };
+    const money = await this.currencies(uid, b, { kind, date, amount, accountId, cardId, toAccountId });
+    return { kind, date, accountId, cardId, cardLine, toAccountId, categoryId, note: optStr(b, "note"), ...money };
+  }
+
+  /**
+   * Amounts across currencies. An account's entries are in its currency and carry their THB value at
+   * the day's rate; a transfer between currencies also stores what arrives (`toAmount`, typed or
+   * converted). A card charge in another currency (`foreignCurrency`): `amount` is that foreign
+   * amount, and the card is billed `thbAmount` if given, else the converted THB.
+   */
+  private async currencies(uid: number, b: Body, t: {
+    kind: string; date: string; amount: number; accountId: number | null; cardId: number | null; toAccountId: number | null;
+  }) {
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const ids = [t.accountId, t.toAccountId].filter((x): x is number => x !== null);
+    const cur = new Map(ids.length ? (await this.db.select({ id: accounts.id, c: accounts.currency }).from(accounts)
+      .where(and(eq(accounts.userId, uid), inArray(accounts.id, ids)))).map((a) => [a.id, a.c]) : []);
+    const from = t.accountId !== null ? cur.get(t.accountId) ?? "THB" : "THB"; // cards and their cash lines are THB
+    const to = t.toAccountId !== null ? cur.get(t.toAccountId) ?? "THB" : from;
+    const rate = async (c: string) => {
+      const r = await thbRate(this.db, c, t.date);
+      if (r === null) fail(tr(`ยังไม่มีอัตราแลกเปลี่ยน ${c}`, `No ${c} exchange rate yet`));
+      return r;
+    };
+    const none = { amount: String(t.amount), amountThb: null as string | null, toAmount: null as string | null, foreignAmount: null as string | null, foreignCurrency: null as string | null };
+
+    if (t.kind === "card_payment" && from !== "THB") fail(tr("จ่ายบัตรเครดิตได้จากบัญชีเงินบาทเท่านั้น", "Cards can only be paid from a baht account"));
+    // a card charge (or refund) in another currency
+    const foreign = (str(b, "foreignCurrency") || "THB").toUpperCase();
+    if (t.cardId && !t.accountId && (t.kind === "expense" || t.kind === "income") && foreign !== "THB") {
+      if (!/^[A-Z]{3}$/.test(foreign)) fail(tr("สกุลเงินไม่ถูกต้อง", "Invalid currency"));
+      const billed = optNum(b, "thbAmount");
+      if (billed !== null && billed <= 0) fail(tr("ยอดเงินบาทต้องมากกว่า 0", "The baht amount must be greater than 0"));
+      const thb = billed ?? round2(t.amount * (await rate(foreign)));
+      return { ...none, amount: String(thb), foreignAmount: String(t.amount), foreignCurrency: foreign };
+    }
+    const amountThb = from === "THB" ? null : String(round2(t.amount * (await rate(from))));
+    let toAmount: string | null = null;
+    if (t.kind === "transfer" && to !== from) {
+      const typed = optNum(b, "toAmount");
+      if (typed !== null && typed <= 0) fail(tr("ยอดที่เข้าบัญชีปลายทางต้องมากกว่า 0", "The amount received must be greater than 0"));
+      toAmount = String(typed ?? round2((t.amount * (await rate(from))) / (await rate(to))));
+    }
+    return { ...none, amountThb, toAmount };
   }
 
   async create(uid: number, b: Body) {

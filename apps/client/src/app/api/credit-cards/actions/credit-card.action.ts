@@ -31,3 +31,11 @@ export async function deleteCard(fd: FormData) {
   await api.delete(API.CARDS.BY_ID(id));
   revalidatePath("/", "layout");
 }
+
+/** "Paid" on a closed statement: status only · no transaction, the card's balance owed is unchanged. */
+export async function markStatementPaid(fd: FormData) {
+  const id = formId(fd);
+  if (!id) return;
+  await api.patch(API.CARDS.STATEMENT_PAID(id), { statementDate: String(fd.get("statementDate") ?? "") || null });
+  revalidatePath("/", "layout");
+}
