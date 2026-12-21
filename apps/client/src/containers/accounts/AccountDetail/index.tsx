@@ -51,7 +51,8 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
     if (x.kind === "transfer") {
       const incoming = x.toAccountId === a.id;
       const other = incoming ? (x.cardId ? cardName.get(x.cardId) : accName.get(x.accountId!)) : accName.get(x.toAccountId!);
-      return { x, signed: incoming ? amount : -amount, label: incoming ? d.transferIn(other ?? "?") : d.transferOut(other ?? "?"), icon: "transfer" as const, cat };
+      // a transfer between currencies: what arrived here is toAmount
+      return { x, signed: incoming ? (x.toAmount !== null ? num(x.toAmount) : amount) : -amount, label: incoming ? d.transferIn(other ?? "?") : d.transferOut(other ?? "?"), icon: "transfer" as const, cat };
     }
     if (x.kind === "card_payment") return { x, signed: -amount, label: d.cardPayment(cardName.get(x.cardId!) ?? "?"), icon: "card" as const, cat };
     return { x, signed: x.kind === "income" ? amount : -amount, label: cat?.name ?? d.uncategorized, icon: "category" as const, cat };
@@ -82,7 +83,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
     [d.rate, a.rate ? <Pct value={a.rate} digits={3} /> : "–"],
     [d.interest, <DisplayMoney key="i" value={a.yearlyInterest} />],
     ...(a.rateProduct ? [[d.product, a.rateProduct] as [string, React.ReactNode]] : []),
-    [d.opening, <span key="o"><DisplayMoney value={num(a.openingBalance)} /> <span className="hint">{d.asOf(formatDate(locale, a.openingDate))}</span></span>],
+    [d.opening, <span key="o"><DisplayMoney currency={a.currency} value={num(a.openingBalance)} /> <span className="hint">{d.asOf(formatDate(locale, a.openingDate))}</span></span>],
     ...(a.dcaMonthly > 0 ? [[d.dca, <span key="d"><DisplayMoney value={a.dcaMonthly} digits={0} />{d.perMonth}</span>] as [string, React.ReactNode]] : []),
     ...(a.note ? [[d.note, a.note] as [string, React.ReactNode]] : []),
   ];
@@ -90,7 +91,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
   return (
     <Drawer
       title={a.name}
-      subtitle={<>{a.archived ? <span className="mr-2 text-neg">{d.closed}</span> : null}<DisplayMoney value={a.balance} /></>}
+      subtitle={<>{a.archived ? <span className="mr-2 text-neg">{d.closed}</span> : null}<DisplayMoney currency={a.currency} value={a.balanceLocal} /></>}
       closeHref={href({ detail: undefined, dm: undefined })}
       closeLabel={d.close}
     >
@@ -115,9 +116,9 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
         </div>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.moneyIn}</div><div className="font-semibold text-income"><DisplayMoney value={moneyIn} /></div></div>
-        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.moneyOut}</div><div className="font-semibold text-expense"><DisplayMoney value={moneyOut} /></div></div>
-        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.net}</div><div className="font-semibold"><DisplayMoney value={moneyIn - moneyOut} signed /></div></div>
+        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.moneyIn}</div><div className="font-semibold text-income"><DisplayMoney currency={a.currency} value={moneyIn} /></div></div>
+        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.moneyOut}</div><div className="font-semibold text-expense"><DisplayMoney currency={a.currency} value={moneyOut} /></div></div>
+        <div className="rounded-lg bg-surface-2 px-3 py-2"><div className="hint">{d.net}</div><div className="font-semibold"><DisplayMoney currency={a.currency} value={moneyIn - moneyOut} signed /></div></div>
       </div>
 
       {charts.length ? (
@@ -126,7 +127,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
             <figure key={ch.title} className="rounded-xl border border-line p-4">
               <figcaption className="mb-3 text-sm font-semibold">{ch.title}</figcaption>
               <Donut size={150} thickness={20} label={ch.title} slices={ch.slices}>
-                <div><div className="hint">{d.total}</div><div className="font-semibold"><DisplayMoney value={ch.total} digits={0} /></div></div>
+                <div><div className="hint">{d.total}</div><div className="font-semibold"><DisplayMoney currency={a.currency} value={ch.total} digits={0} /></div></div>
               </Donut>
               <ul className="mt-3 space-y-1.5 text-sm">
                 {ch.slices.map((s) => (
@@ -134,7 +135,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
                     <span className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{s.label}</span>
                     <span className="hint">{Math.round((s.value / ch.total) * 100)}%</span>
-                    <DisplayMoney value={s.value} digits={0} className="w-20 text-right" />
+                    <DisplayMoney currency={a.currency} value={s.value} digits={0} className="w-20 text-right" />
                   </li>
                 ))}
               </ul>
@@ -154,7 +155,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
                 <div className="truncate text-sm font-medium">{x.note || label}</div>
                 <div className="truncate hint">{formatDate(locale, x.date)}{x.note ? ` · ${label}` : ""}</div>
               </div>
-              <DisplayMoney value={signed} signed className="text-sm font-medium whitespace-nowrap" />
+              <DisplayMoney currency={a.currency} value={signed} signed className="text-sm font-medium whitespace-nowrap" />
             </li>
           ))}
         </ul>

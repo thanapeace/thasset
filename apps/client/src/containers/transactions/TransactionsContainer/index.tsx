@@ -50,8 +50,11 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
   const catBy = new Map(cats.map((c) => [c.id, c]));
   const q = (sp.q ?? "").trim().toLowerCase();
   const rows = q ? txns.filter((t) => (t.note ?? "").toLowerCase().includes(q) || (t.categoryId && catBy.get(t.categoryId)?.name.toLowerCase().includes(q))) : txns;
-  const income = txns.filter((t) => t.kind === "income").reduce((s, t) => s + num(t.amount), 0);
-  const expense = txns.filter((t) => t.kind === "expense").reduce((s, t) => s + num(t.amount), 0);
+  // month totals in THB (an account in another currency counts at its THB value)
+  const thb = (t: Transaction) => num(t.amountThb ?? t.amount);
+  const income = txns.filter((t) => t.kind === "income").reduce((s, t) => s + thb(t), 0);
+  const expense = txns.filter((t) => t.kind === "expense").reduce((s, t) => s + thb(t), 0);
+  const accCur = new Map(accs.map((a) => [a.id, a.currency]));
   // infinite scroll: PAGE more rows each time the end of the list comes into view
   const shown = Math.min(rows.length, Math.max(PAGE, Number(sp.n) || PAGE));
   const nextHref = shown < rows.length
@@ -64,6 +67,11 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
   // running ones first (soonest next date), ended ones last
   const recSorted = [...recurring].sort((a, b) => (a.nextDate ?? "9999").localeCompare(b.nextDate ?? "9999"));
   const r = t.recurring;
+  /** where a schedule's money moves: "A → B" for a transfer, otherwise the account or card */
+  const recFrom = (x: RecurringTransfer) => x.kind === "transfer"
+    ? `${accName.get(x.accountId!) ?? "?"} → ${accName.get(x.toAccountId!) ?? "?"}`
+    : x.cardId ? t.card(cardName.get(x.cardId) ?? "?") : accName.get(x.accountId!) ?? "?";
+  const recTitle = (x: RecurringTransfer) => x.kind === "transfer" ? recFrom(x) : (x.categoryId ? catBy.get(x.categoryId)?.name : null) ?? t.form.kinds[x.kind];
 
   function describe(x: (typeof txns)[number]) {
     const card = (id: number) => x.cardLine === "cash" ? t.form.cashLine(cardName.get(id) ?? "?") : cardName.get(id) ?? "?";
@@ -78,7 +86,7 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
     <>
         {activeAccs.length === 0 ? <Empty>{t.needAccount.before}<Link className="underline" href={PATHS.ACCOUNTS}>{t.needAccount.link}</Link>{t.needAccount.after}</Empty> : (
           <TxnForm key={editing?.id ?? "new"} today={today} initial={editing}
-            accounts={activeAccs.map((a) => ({ id: a.id, name: a.name }))}
+            accounts={activeAccs.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
             cards={activeCards.map((c) => ({ id: c.id, name: c.name, hasCash: Number(c.cashLimit) > 0 }))}
             categories={cats.filter((c) => !c.archived || c.id === editing?.categoryId)} />
         )}
@@ -109,16 +117,19 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
           <ul className="-my-2 divide-y divide-line">
             {recSorted.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5" data-testid="recurring-row">
-                <span className="avatar" aria-hidden><Icon name="transactions" /></span>
+                <span className="avatar" aria-hidden>
+                  {x.kind === "transfer" ? <Icon name="transactions" /> : <CategoryIcon icon={x.categoryId ? catBy.get(x.categoryId)?.icon : undefined} className="size-5" />}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{x.note || `${accName.get(x.accountId) ?? "?"} → ${accName.get(x.toAccountId) ?? "?"}`}</div>
+                  <div className="truncate text-sm font-medium">{x.note || recTitle(x)}</div>
                   <div className="truncate hint">
-                    {x.note ? `${accName.get(x.accountId) ?? "?"} → ${accName.get(x.toAccountId) ?? "?"} · ` : ""}
+                    {x.note && x.kind !== "transfer" && x.categoryId ? `${catBy.get(x.categoryId)?.name ?? ""} · ` : ""}{`${recFrom(x)} · `}
                     {r.every(r.day(x.day))} · {x.nextDate ? r.next(formatDate(locale, x.nextDate)) : r.ended}
                     {x.endDate ? ` · ${r.until(formatDate(locale, x.endDate))}` : ` · ${r.noEnd}`}
                   </div>
                 </div>
-                <DisplayMoney value={num(x.amount)} className="text-sm font-medium" />
+                <DisplayMoney value={x.kind === "transfer" ? num(x.amount) : (x.kind === "income" ? 1 : -1) * num(x.amount)} signed={x.kind !== "transfer"} className="text-sm font-medium"
+                  currency={x.accountId ? accCur.get(x.accountId) : undefined} />
                 <div className="flex shrink-0 basis-full justify-end gap-1 sm:basis-auto">
                   <Link href={`${PATHS.TRANSACTIONS}?m=${month}&rec=${x.id}`} className="btn-sm">{cm.edit}</Link>
                   <DeleteButton action={deleteRecurring} id={x.id} label={r.stop} confirmText={r.stopConfirm} />
@@ -131,7 +142,9 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
       {editingRec ? (
         <Modal title={r.editTitle} closeHref={`${PATHS.TRANSACTIONS}?m=${month}`} closeLabel={cm.cancel} wide>
           <RecurringForm initial={editingRec}
-            accounts={accs.filter((a) => !a.archived || a.id === editingRec.accountId || a.id === editingRec.toAccountId).map((a) => ({ id: a.id, name: a.name }))} />
+            accounts={accs.filter((a) => !a.archived || a.id === editingRec.accountId || a.id === editingRec.toAccountId).map((a) => ({ id: a.id, name: a.name }))}
+            cards={cards.filter((c) => !c.archived || c.id === editingRec.cardId).map((c) => ({ id: c.id, name: c.name }))}
+            categories={cats.filter((c) => !c.archived || c.id === editingRec.categoryId).map((c) => ({ id: c.id, name: c.name, kind: c.kind }))} />
         </Modal>
       ) : null}
       {editing ? (
@@ -158,7 +171,13 @@ export async function TransactionsContainer({ sp }: { sp: { m?: string; edit?: s
                       <div className="truncate text-sm font-medium">{x.note || cat?.name || (x.kind === "transfer" ? t.transfer : x.kind === "card_payment" ? t.cardPayment : t.uncategorized)}</div>
                       <div className="truncate hint">{formatDate(locale, x.date)} · {describe(x)}{cat && x.note ? ` · ${cat.name}` : ""}</div>
                     </div>
-                    <DisplayMoney value={sign === 0 ? num(x.amount) : sign * num(x.amount)} signed={sign !== 0} className="text-sm font-medium" />
+                    {/* in the account's currency; a card charge abroad also shows what was spent */}
+                    <span className="text-right">
+                      <DisplayMoney value={sign === 0 ? num(x.amount) : sign * num(x.amount)} signed={sign !== 0} className="text-sm font-medium"
+                        currency={x.accountId ? accCur.get(x.accountId) : undefined} />
+                      {x.foreignCurrency ? <span className="block text-xs"><DisplayMoney value={num(x.foreignAmount)} currency={x.foreignCurrency} /></span> : null}
+                      {x.toAmount !== null && x.toAccountId ? <span className="block text-xs">→ <DisplayMoney value={num(x.toAmount)} currency={accCur.get(x.toAccountId)} /></span> : null}
+                    </span>
                     <div className="flex shrink-0 basis-full justify-end gap-1 sm:basis-auto">
                       <Link href={`${PATHS.TRANSACTIONS}?m=${month}&edit=${x.id}`} className="btn-sm">{cm.edit}</Link>
                       <DeleteButton action={deleteTransaction} id={x.id} />

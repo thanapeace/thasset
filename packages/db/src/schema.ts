@@ -69,6 +69,8 @@ export const accounts = pgTable("accounts", {
   name: text("name").notNull(),
   type: accountType("type").notNull().default("savings"),
   institutionId: integer("institution_id").references(() => institutions.id, { onDelete: "set null" }),
+  /** ISO code; the opening balance and every amount on this account are in it (THB totals convert at BOT rates) */
+  currency: text("currency").notNull().default("THB"),
   openingBalance: money("opening_balance").notNull().default("0"),
   openingDate: date("opening_date", { mode: "string" }).notNull().default(sql`CURRENT_DATE`),
   /** Gross annual rate as a fraction, e.g. 0.015 (typed in, or a copy of the linked rate) */
@@ -98,6 +100,8 @@ export const creditCards = pgTable("credit_cards", {
   cashRate: rate("cash_rate").notNull().default("0.25"),
   cashMinPercent: rate("cash_min_percent").notNull().default("0.03"),
   cashOpeningBalance: money("cash_opening_balance").notNull().default("0"),
+  /** Statements cut on or before this date are marked paid (status only · the balance owed is unchanged). */
+  paidStatementDate: date("paid_statement_date", { mode: "string" }),
   archived: boolean("archived").notNull().default(false),
   createdAt: created(),
 });
@@ -117,7 +121,15 @@ export const transactions = pgTable("transactions", {
   userId: owner(),
   date: date("date", { mode: "string" }).notNull(),
   kind: txnKind("kind").notNull(),
+  /** in the account's currency (cards: THB, what the bank bills) */
   amount: money("amount").notNull(),
+  /** THB value at the day's rate, for an account in another currency (null = `amount` is THB) */
+  amountThb: money("amount_thb"),
+  /** a transfer into an account in another currency: what arrives there, in its currency (null = `amount`) */
+  toAmount: money("to_amount"),
+  /** a card charge made in another currency: the original amount and currency (`amount` is the THB billed) */
+  foreignAmount: money("foreign_amount"),
+  foreignCurrency: text("foreign_currency"),
   /** Source account (income: destination) */
   accountId: integer("account_id").references(() => accounts.id, { onDelete: "cascade" }),
   /** Card charged (expense) or card paid (card_payment) */
@@ -131,16 +143,23 @@ export const transactions = pgTable("transactions", {
 }, (t) => [index("transactions_user_date").on(t.userId, t.date), index("transactions_account").on(t.accountId), index("transactions_card").on(t.cardId)]);
 
 /**
- * A standing monthly transfer between two of the user's accounts. A daily job posts it as an ordinary
- * transfer transaction on `day` of each month (the month's last day when it is shorter), from
+ * A standing monthly transaction: income into an account, an expense from an account or credit card, or
+ * a transfer between two accounts (`kind`). A daily job posts it as an ordinary transaction on `day` of each month (the month's last day when it is shorter), from
  * `startDate` up to `endDate` (null = no end). `lastPostedDate` is the last date posted, so a missed
  * run catches up and nothing posts twice.
  */
 export const recurringTransfers = pgTable("recurring_transfers", {
   id: serial("id").primaryKey(),
   userId: owner(),
-  accountId: integer("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
-  toAccountId: integer("to_account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  /** income, expense or transfer (never card_payment) */
+  kind: txnKind("kind").notNull().default("transfer"),
+  /** the account money comes from (income: goes into); null for an expense charged to a card */
+  accountId: integer("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+  /** an expense charged to this card's credit line */
+  cardId: integer("card_id").references(() => creditCards.id, { onDelete: "cascade" }),
+  /** a transfer's destination account */
+  toAccountId: integer("to_account_id").references(() => accounts.id, { onDelete: "cascade" }),
+  categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
   amount: money("amount").notNull(),
   /** 1–31; 31 = the last day of every month */
   day: integer("day").notNull(),

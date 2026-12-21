@@ -18,7 +18,8 @@ export const creditCardsMessages = defineMessages({
     },
     list: {
       title: "บัตรทั้งหมด", empty: "ยังไม่มีบัตรเครดิต", outstanding: "ยอดค้าง", utilizationTitle: "สัดส่วนการใช้วงเงิน",
-      available: "วงเงินคงเหลือ", utilization: "ใช้วงเงิน", cycleSpent: "รูดรอบนี้", nextStatement: "ตัดรอบถัดไป",
+      available: "วงเงินคงเหลือ", utilization: "ใช้วงเงิน", cycleSpent: "รูดรอบนี้", nextStatement: "ตัดรอบถัดไป", lastStatement: "ตัดรอบล่าสุด", dueAmount: "ยอดที่ต้องชำระ", paid: "ชำระแล้ว",
+      pay: { button: "ชำระแล้ว", note: "เปลี่ยนสถานะบิลนี้เป็นชำระแล้ว · ไม่ลดยอดค้างบัตร ไม่หักบัญชีใด", undo: "ยกเลิกสถานะชำระแล้ว", markedNote: "ทำเครื่องหมายว่าชำระแล้ว" },
       due: "ครบกำหนดชำระ", installment: "ผ่อน/เดือน", remaining: (n: number) => `เหลือ ${n} งวด`,
       reopen: "เปิดใช้", cancelCard: "ยกเลิกบัตร",
       creditLine: "บัตรเครดิต", cashLine: "วงเงินสด",
@@ -47,7 +48,8 @@ export const creditCardsMessages = defineMessages({
     },
     list: {
       title: "All cards", empty: "No credit cards yet", outstanding: "Outstanding", utilizationTitle: "Credit utilization",
-      available: "Available credit", utilization: "Utilization", cycleSpent: "This cycle", nextStatement: "Next statement",
+      available: "Available credit", utilization: "Utilization", cycleSpent: "This cycle", nextStatement: "Next statement", lastStatement: "Last statement", dueAmount: "Amount to pay", paid: "Paid",
+      pay: { button: "Mark as paid", note: "Changes this bill's status to paid · the card's balance owed and accounts are unchanged", undo: "Unmark as paid", markedNote: "Marked as paid" },
       due: "Payment due", installment: "Installments / mo", remaining: (n: number) => `${n} ${n === 1 ? "payment" : "payments"} left`,
       reopen: "Reactivate", cancelCard: "Cancel card",
       creditLine: "Credit card", cashLine: "Cash line",

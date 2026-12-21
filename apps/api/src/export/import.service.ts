@@ -157,9 +157,9 @@ export class ImportService {
 
       const recurring: Row[] = [];
       for (const r of data.recurringTransfers) {
-        const accountId = ref(acc, r.accountId), toAccountId = ref(acc, r.toAccountId);
-        if (!accountId || !toAccountId) { skipped++; continue; }
-        recurring.push({ ...values(recurringTransfers, r), userId: uid, accountId, toAccountId });
+        const accountId = ref(acc, r.accountId), toAccountId = ref(acc, r.toAccountId), cardId = ref(card, r.cardId);
+        if (accountId === undefined || toAccountId === undefined || cardId === undefined || (!accountId && !cardId)) { skipped++; continue; }
+        recurring.push({ ...values(recurringTransfers, r), userId: uid, accountId, toAccountId, cardId, categoryId: ref(cat, r.categoryId) ?? null });
       }
       await insertMany(tx, recurringTransfers, recurring);
 

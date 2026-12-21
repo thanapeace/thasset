@@ -39,7 +39,7 @@ export class RetirementService {
   private async rentPerMonth(uid: number): Promise<number> {
     const since = new Date();
     since.setFullYear(since.getFullYear() - 1);
-    const [row] = await this.db.select({ total: orm.sql<string>`coalesce(sum(${transactions.amount}), 0)` }).from(transactions)
+    const [row] = await this.db.select({ total: orm.sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})), 0)` }).from(transactions)
       .innerJoin(categories, orm.eq(categories.id, transactions.categoryId))
       .where(orm.and(
         orm.eq(transactions.userId, uid), orm.eq(transactions.kind, "income"),
@@ -58,9 +58,9 @@ export class RetirementService {
     };
     const [row] = await this.db.select({
       // average per month with salary, so a year with fewer recorded months doesn't look like a pay cut
-      recent: orm.sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.date} >= ${d(1)})
+      recent: orm.sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})) filter (where ${transactions.date} >= ${d(1)})
         / nullif(count(distinct to_char(${transactions.date}, 'YYYY-MM')) filter (where ${transactions.date} >= ${d(1)}), 0), 0)`,
-      before: orm.sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.date} < ${d(1)})
+      before: orm.sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})) filter (where ${transactions.date} < ${d(1)})
         / nullif(count(distinct to_char(${transactions.date}, 'YYYY-MM')) filter (where ${transactions.date} < ${d(1)}), 0), 0)`,
     }).from(transactions)
       .innerJoin(categories, orm.eq(categories.id, transactions.categoryId))

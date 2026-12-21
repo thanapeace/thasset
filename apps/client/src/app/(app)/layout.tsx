@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { ExchangeRateBoard, Me } from "@thasset/shared";
+import { RefreshOnReturn } from "@/components/RefreshOnReturn";
 import { DisplayCurrencyProvider, type DisplayCurrencyValue } from "@/components/DisplayMoney";
 import { Sidebar } from "@/components/Sidebar";
 import { API } from "@/constants/api";
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <DisplayCurrencyProvider value={display}>
+      <RefreshOnReturn />
       <div className="lg:flex">
         <Sidebar
           me={me}

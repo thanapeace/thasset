@@ -93,7 +93,15 @@ export async function AccountsContainer({ sp }: { sp: { edit?: string; archived?
                       <div className="hint"><BankDot color={a.institution?.color} name={a.institution?.nameTh ?? t.byBank.unspecified} /></div>
                     </td>
                     <td className="td text-ink-2">{labels.accountType[a.type]}</td>
-                    <td className="td-num font-medium"><DisplayMoney value={a.balance} /></td>
+                    <td className="td-num font-medium">
+                      {a.currency === "THB" ? <DisplayMoney value={a.balance} /> : (
+                        <>
+                          <DisplayMoney value={a.balanceLocal} currency={a.currency} />
+                          {/* its value in the summary currency, at the latest BOT rate */}
+                          <span className="block text-xs font-normal">{a.fxRate === null ? <span className="hint">{t.list.noRate}</span> : <DisplayMoney value={a.balance} />}</span>
+                        </>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

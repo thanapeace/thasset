@@ -1,5 +1,5 @@
 import { monthlyDueDates } from "@thasset/core";
-import { type DB, accounts, exchangeRates, fxRates, recurringTransfers, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, transactions, USER_SETTING } from "@thasset/db";
+import { type DB, accounts, creditCards, exchangeRates, fxRates, recurringTransfers, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, transactions, USER_SETTING } from "@thasset/db";
 import { fetchAllSecFunds, fetchSecDividends, fetchBotFx, fetchFxToThb, fetchGoogleQuote, fetchPriceSheet, fetchSecNav, fetchUsSymbols, type PriceSheet, type SecKey } from "@thasset/market";
 
 /**
@@ -122,7 +122,10 @@ export async function refreshAllPrices(db: DB, userId?: number): Promise<JobResu
   }
   // FX for every non-THB currency in use: Bank of Thailand first (published business days),
   // then the user's sheet, then Google Finance
-  const currencies = [...new Set((await db.select({ c: holdings.currency }).from(holdings).where(mine)).map((x) => x.c))].filter((c) => c !== "THB");
+  const currencies = [...new Set([
+    ...(await db.select({ c: holdings.currency }).from(holdings).where(mine)).map((x) => x.c),
+    ...(await db.select({ c: accounts.currency }).from(accounts).where(userId === undefined ? undefined : eq(accounts.userId, userId))).map((x) => x.c),
+  ])].filter((c) => c !== "THB");
   const bot = currencies.length ? await refreshBotFx(db).catch(() => null) : null;
   for (const c of currencies) {
     try {
@@ -170,6 +173,22 @@ export async function refreshUsSymbols(db: DB, userId?: number): Promise<JobResu
 }
 
 /** A BOT mid rate for `currency` from the last 7 days, or null. */
+/**
+ * THB per 1 unit of `currency` on `date` (the latest stored rate on or before it, else the earliest
+ * after it); 1 for THB; null when no rate is stored at all.
+ */
+export async function thbRate(db: DB, currency: string, date = today()): Promise<number | null> {
+  if (currency === "THB") return 1;
+  const [before] = await db.select({ rate: fxRates.rate }).from(fxRates)
+    .where(and(eq(fxRates.currency, currency), orm.lte(fxRates.date, date))).orderBy(orm.desc(fxRates.date)).limit(1);
+  if (before) return Number(before.rate);
+  const [after] = await db.select({ rate: fxRates.rate }).from(fxRates)
+    .where(eq(fxRates.currency, currency)).orderBy(orm.asc(fxRates.date)).limit(1);
+  return after ? Number(after.rate) : null;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 async function latestBotFx(db: DB, currency: string): Promise<boolean> {
   const since = new Date(Date.now() - 7 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
   const [row] = await db.select({ id: exchangeRates.id }).from(exchangeRates)
@@ -255,25 +274,45 @@ export async function postRecurringTransfers(db: DB, userId?: number, on = today
   const list = await db.select().from(recurringTransfers).where(userId === undefined ? undefined : eq(recurringTransfers.userId, userId));
   const failed: JobResult["failed"] = [];
   let updated = 0;
-  const ids = [...new Set(list.flatMap((r) => [r.accountId, r.toAccountId]))];
+  const ids = [...new Set(list.flatMap((r) => [r.accountId, r.toAccountId]).filter((x): x is number => x !== null))];
+  const cardIds = [...new Set(list.map((r) => r.cardId).filter((x): x is number => x !== null))];
   const archived = new Set(
     ids.length ? (await db.select({ id: accounts.id }).from(accounts).where(and(inArray(accounts.id, ids), eq(accounts.archived, true)))).map((a) => a.id) : [],
   );
+  const archivedCards = new Set(
+    cardIds.length ? (await db.select({ id: creditCards.id }).from(creditCards).where(and(inArray(creditCards.id, cardIds), eq(creditCards.archived, true)))).map((c) => c.id) : [],
+  );
+  const accIds = [...new Set(list.flatMap((r) => [r.accountId, r.toAccountId]).filter((x): x is number => x !== null))];
+  const curOf = new Map(accIds.length ? (await db.select({ id: accounts.id, c: accounts.currency }).from(accounts).where(inArray(accounts.id, accIds))).map((a) => [a.id, a.c]) : []);
   for (const r of list) {
     const due = monthlyDueDates(r, r.lastPostedDate, on);
     if (!due.length) continue;
-    if (archived.has(r.accountId) || archived.has(r.toAccountId)) {
-      failed.push({ name: r.note || `#${r.id}`, error: "account archived" });
+    if ((r.accountId !== null && archived.has(r.accountId)) || (r.toAccountId !== null && archived.has(r.toAccountId)) || (r.cardId !== null && archivedCards.has(r.cardId))) {
+      failed.push({ name: r.note || `#${r.id}`, error: "account or card archived" });
       continue;
     }
     try {
+      // an account in another currency: each entry carries its THB value (and a transfer between
+      // currencies what arrives), at the rate of its own date
+      const from = r.accountId !== null ? curOf.get(r.accountId) ?? "THB" : "THB";
+      const to = r.kind === "transfer" && r.toAccountId !== null ? curOf.get(r.toAccountId) ?? "THB" : from;
+      const fx = await Promise.all(due.map(async (date) => {
+        const [a, b] = await Promise.all([thbRate(db, from, date), thbRate(db, to, date)]);
+        if (a === null || b === null) throw new Error(`no ${a === null ? from : to} exchange rate`);
+        return {
+          amountThb: from === "THB" ? null : String(round2(Number(r.amount) * a)),
+          toAmount: from === to ? null : String(round2((Number(r.amount) * a) / b)),
+        };
+      }));
       const posted = await db.transaction(async (tx) => {
         const moved = await tx.update(recurringTransfers).set({ lastPostedDate: due.at(-1)! })
           .where(and(eq(recurringTransfers.id, r.id), sql`${recurringTransfers.lastPostedDate} is not distinct from ${r.lastPostedDate}`))
           .returning({ id: recurringTransfers.id });
         if (!moved.length) return 0; // another run got there first
-        await tx.insert(transactions).values(due.map((date) => ({
-          userId: r.userId, date, kind: "transfer" as const, amount: r.amount, accountId: r.accountId, toAccountId: r.toAccountId, note: r.note,
+        await tx.insert(transactions).values(due.map((date, i) => ({
+          ...fx[i]!,
+          userId: r.userId, date, kind: r.kind, amount: r.amount, accountId: r.accountId, cardId: r.cardId, cardLine: "credit" as const,
+          toAccountId: r.kind === "transfer" ? r.toAccountId : null, categoryId: r.kind === "transfer" ? null : r.categoryId, note: r.note,
         })));
         return due.length;
       });
@@ -286,7 +325,7 @@ export async function postRecurringTransfers(db: DB, userId?: number, on = today
     ok: failed.length === 0,
     updated,
     failed,
-    message: `recurring transfers: ${updated} posted${failed.length ? `, ${failed.length} skipped` : ""}`,
+    message: `recurring: ${updated} posted${failed.length ? `, ${failed.length} skipped` : ""}`,
   };
   if (updated || failed.length) await log(db, "recurring", res, userId);
   return res;

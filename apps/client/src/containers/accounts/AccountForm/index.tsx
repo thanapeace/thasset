@@ -10,6 +10,7 @@ import { Field } from "@/components/ui";
 import { accountsMessages } from "@/containers/accounts/messages";
 import { useMessages } from "@/i18n/client";
 import { Input, Select } from "@/components/Field";
+import { MONEY_CURRENCIES } from "@/constants/currency";
 
 /** The deposit products an account can follow (from the rates data). */
 export type RateOption = {
@@ -85,6 +86,12 @@ export function AccountForm({ institutions, rates, initial }: {
           <option value="">{t.unspecified}</option>
           {institutions.map((i) => <option key={i.id} value={i.id}>{i.nameTh}</option>)}
         </Select>
+      </Field>
+      <Field label={t.currency}>
+        <Select className="input" name="currency" defaultValue={initial?.currency ?? "THB"}>
+          {MONEY_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+        {initial ? <span className="mt-1 block hint">{t.currencyHint}</span> : null}
       </Field>
       <Field label={t.openingBalance}><Input className="input num" name="openingBalance" inputMode="decimal" defaultValue={initial ? Number(initial.openingBalance) : ""} placeholder="20000" required /></Field>
       <Field label={t.asOf}><Input className="input" type="date" name="openingDate" defaultValue={initial?.openingDate ?? new Date().toLocaleDateString("sv-SE")} /></Field>

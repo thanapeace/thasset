@@ -7,6 +7,7 @@ import { Pct } from "@/components/Money";
 import { SubmitButton } from "@/components/SubmitButton";
 import { BankDot, Empty, Field, PageHeader, Section, Stat } from "@/components/ui";
 import type { CardRow, Institution, PayoffPlan } from "@thasset/shared";
+import { PayStatement } from "@/containers/credit-cards/PayStatement";
 import { deleteCard, saveCard, toggleArchiveCard } from "@/app/api/credit-cards/actions/credit-card.action";
 import { API } from "@/constants/api";
 import { PATHS } from "@/constants/path";
@@ -105,11 +106,20 @@ export async function CreditCardsContainer({ sp }: { sp: { edit?: string } }) {
                 <div><dt className="hint">{t.list.available}</dt><dd><DisplayMoney value={c.available} digits={0} /></dd></div>
                 <div><dt className="hint">{t.list.utilization}</dt><dd><Pct value={c.utilization} digits={0} /></dd></div>
                 <div><dt className="hint">{t.list.cycleSpent}</dt><dd><DisplayMoney value={c.cycleSpent} digits={0} /></dd></div>
-                <div><dt className="hint">{t.list.nextStatement}</dt><dd>{formatDate(locale, c.cycle.statementDate)}</dd></div>
-                {/* the due date of the statement shown beside it: always after that statement */}
-                <div><dt className="hint">{t.list.due}</dt><dd>{formatDate(locale, c.cycle.dueDate)}</dd></div>
+                {/* between cut-off and due date: the closed statement still to pay; otherwise the open cycle */}
+                <div><dt className="hint">{c.nextDueAmount !== null ? t.list.lastStatement : t.list.nextStatement}</dt><dd>{formatDate(locale, c.nextDue.statementDate)}</dd></div>
+                <div><dt className="hint">{t.list.due}</dt><dd>{formatDate(locale, c.nextDue.dueDate)}</dd></div>
+                {c.nextDueAmount !== null ? <div><dt className="hint">{t.list.dueAmount}</dt><dd>{c.nextDueAmount > 0 ? <DisplayMoney value={c.nextDueAmount} digits={0} /> : <span className="text-pos">{t.list.paid}</span>}</dd></div> : null}
                 <div><dt className="hint">{t.list.installment}</dt><dd><DisplayMoney value={c.installmentMonthly} digits={0} /></dd></div>
               </dl>
+              {!c.archived && c.nextDueAmount !== null && (c.nextDueAmount > 0 || c.paidStatementDate === c.nextDue.statementDate) ? (
+                <PayStatement
+                  cardId={c.id} statementDate={c.nextDue.statementDate}
+                  marked={c.nextDueAmount === 0}
+                  label={c.nextDueAmount === 0 ? t.list.pay.undo : t.list.pay.button}
+                  note={c.nextDueAmount === 0 ? t.list.pay.markedNote : t.list.pay.note}
+                />
+              ) : null}
               <PlanBox title={t.list.creditLine} plan={c.creditPlan} t={t.list} />
               {c.cashPlan ? (
                 <div className="mt-3 border-t border-line pt-3">

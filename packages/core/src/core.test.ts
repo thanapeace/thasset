@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dailyInterest, interestBetween, monthInterest,
-  addMonths, annuityDueFactor, cycleFor, loanStatus, monthlyPayment, nextDue, paymentsMade,
+  addMonths, annuityDueFactor, cycleFor, loanStatus, monthlyPayment, nextDue, paymentsMade, pendingStatements,
   projectRetirement, recurringDepositFV, recurringRoundsValue, round2,
 } from "./index";
 
@@ -57,8 +57,28 @@ describe("credit card", () => {
     const c = cycleFor(new Date(2026, 0, 2), 3, 23); // statement 3 Jan
     expect(c.statementDate).toEqual(new Date(2026, 0, 3));
     expect(c.dueDate).toEqual(new Date(2026, 1, 23)); // after the next cut-off (3 Feb)
-    // on 12 Jan the 3 Jan statement is still open for payment until 23 Feb
-    expect(nextDue(new Date(2026, 0, 12), 3, 23).dueDate).toEqual(new Date(2026, 1, 23));
+    // on 12 Jan two statements are open: 3 Dec (due 23 Jan) and 3 Jan (due 23 Feb); the older one is next
+    expect(pendingStatements(new Date(2026, 0, 12), 3, 23).map((c) => c.dueDate)).toEqual([new Date(2026, 0, 23), new Date(2026, 1, 23)]);
+    expect(nextDue(new Date(2026, 0, 12), 3, 23).dueDate).toEqual(new Date(2026, 0, 23));
+  });
+
+  it("between the cut-off and the due date, the closed statement is next", () => {
+    // statement 19th, due 3rd: on 20 Dec the 19 Dec statement is due 3 Jan
+    const c = nextDue(new Date(2026, 11, 20), 19, 3);
+    expect(c.statementDate).toEqual(new Date(2026, 11, 19));
+    expect(c.dueDate).toEqual(new Date(2027, 0, 3));
+  });
+
+  it("on the statement day itself the cycle is still open", () => {
+    expect(pendingStatements(new Date(2026, 11, 19), 19, 3)).toEqual([]);
+    expect(nextDue(new Date(2026, 11, 19), 19, 3).statementDate).toEqual(new Date(2026, 11, 19));
+  });
+
+  it("before the cut-off, with last month's bill past due, the open cycle is next", () => {
+    // statement 25th, due 14th: on 20 Dec the 25 Nov statement was due 14 Dec
+    const c = nextDue(new Date(2026, 11, 20), 25, 14);
+    expect(c.statementDate).toEqual(new Date(2026, 11, 25));
+    expect(c.dueDate).toEqual(new Date(2027, 0, 14));
   });
 });
 

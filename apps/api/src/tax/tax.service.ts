@@ -50,7 +50,7 @@ export class TaxService {
       const months = await this.txns.cashflow(uid, 12);
       return round2(months.reduce((s, m) => s + m.income, 0));
     }
-    const [row] = await this.db.select({ total: sql<string>`coalesce(sum(${transactions.amount}), 0)` }).from(transactions)
+    const [row] = await this.db.select({ total: sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})), 0)` }).from(transactions)
       .where(and(eq(transactions.userId, uid), eq(transactions.kind, "income"),
         gte(transactions.date, `${year}-01-01`), lt(transactions.date, `${year + 1}-01-01`)));
     return round2(Number(row?.total ?? 0));
@@ -67,8 +67,8 @@ export class TaxService {
       esg: sql<string>`coalesce(sum(${holdings.monthlyDca} * ${dcaMonths(year)}) filter (where ${holdings.name} ~* 'esg'), 0)`,
     }).from(holdings).where(and(eq(holdings.userId, uid), eq(holdings.archived, false)));
     const spent = await this.db.select({
-      mortgage: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${categories.name} ~* ${MORTGAGE_CATEGORY}), 0)`,
-      donations: sql<string>`coalesce(sum(${transactions.amount}) filter (where ${categories.name} ~* ${DONATION_CATEGORY}), 0)`,
+      mortgage: sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})) filter (where ${categories.name} ~* ${MORTGAGE_CATEGORY}), 0)`,
+      donations: sql<string>`coalesce(sum(coalesce(${transactions.amountThb}, ${transactions.amount})) filter (where ${categories.name} ~* ${DONATION_CATEGORY}), 0)`,
     }).from(transactions)
       .innerJoin(categories, eq(categories.id, transactions.categoryId))
       .where(and(eq(transactions.userId, uid), eq(transactions.kind, "expense"),

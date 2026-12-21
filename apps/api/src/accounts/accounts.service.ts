@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { num as toNum, parseRateTiers, rateAt } from "@thasset/core";
 import { tierText } from "@/rates/tier-text";
 import { accounts, holdings, interestRates, orm, transactions, type DB } from "@thasset/db";
+import { thbRate } from "@thasset/jobs";
 import { DATABASE } from "@/common/database/database.module";
 import { type Body, fail, num, optInt, optPct, optStr, str } from "@/common/utils/body";
 import { assertInstitution, found } from "@/common/utils/owner";
@@ -29,7 +30,7 @@ export class AccountsService {
       this.institutions.list(uid),
       d.select({ id: transactions.accountId, kind: transactions.kind, total: sum(transactions.amount) })
         .from(transactions).where(and(mine, isNotNull(transactions.accountId))).groupBy(transactions.accountId, transactions.kind),
-      d.select({ id: transactions.toAccountId, total: sum(transactions.amount) })
+      d.select({ id: transactions.toAccountId, total: sql<string>`sum(coalesce(${transactions.toAmount}, ${transactions.amount}))` })
         .from(transactions).where(and(mine, eq(transactions.kind, "transfer"), isNotNull(transactions.toAccountId))).groupBy(transactions.toAccountId),
       // DCA debited from each account per month (active holdings)
       d.select({ id: holdings.dcaAccountId, total: sum(holdings.monthlyDca) }).from(holdings)
@@ -38,6 +39,9 @@ export class AccountsService {
           sql`(${holdings.dcaEndDate} is null or ${holdings.dcaEndDate} >= current_date)`,
         )).groupBy(holdings.dcaAccountId),
     ]);
+    // accounts in another currency: their balance in it (balanceLocal) and in THB at the latest rate
+    const fxBy = new Map<string, number | null>();
+    for (const c of new Set(accs.map((a) => a.currency))) fxBy.set(c, await thbRate(d, c));
     const dcaBy = new Map(dcaRows.filter((r) => r.id !== null).map((r) => [r.id!, toNum(r.total)]));
     const instById = new Map(inst.map((i) => [i.id, i]));
     // accounts linked to a deposit product take its current rate
@@ -53,13 +57,16 @@ export class AccountsService {
     return accs
       .filter((a) => includeArchived || !a.archived)
       .map((a) => {
-        const balance = toNum(a.openingBalance) + (delta.get(a.id) ?? 0);
+        const balanceLocal = toNum(a.openingBalance) + (delta.get(a.id) ?? 0);
+        const fxRate = fxBy.get(a.currency) ?? null;
+        // no rate yet: counted as 0 in THB totals rather than as baht
+        const balance = a.currency === "THB" ? balanceLocal : fxRate === null ? 0 : Math.round(balanceLocal * fxRate * 100) / 100;
         const link = a.rateId !== null ? linked.get(a.rateId) : undefined;
         // a tiered product pays the rate for this balance ("ขึ้นกับยอดเงินฝาก")
         const rate = link ? rateAt(toNum(link.rate), parseRateTiers(link.tierText ?? link.conditions), balance) : toNum(a.interestRate);
         const yearlyInterest = balance > 0 ? balance * rate * (a.taxFree ? 1 : 0.85) : 0;
         return {
-          ...a, institution: a.institutionId ? instById.get(a.institutionId) ?? null : null, balance, rate, yearlyInterest,
+          ...a, institution: a.institutionId ? instById.get(a.institutionId) ?? null : null, balance, balanceLocal, fxRate, rate, yearlyInterest,
           rateProduct: link?.product ?? null,
           dcaMonthly: dcaBy.get(a.id) ?? 0,
         };
@@ -80,7 +87,19 @@ export class AccountsService {
     return TYPE_NAME[type]();
   }
 
-  private async read(uid: number, b: Body) {
+  private async read(uid: number, b: Body, id?: number) {
+    const currency = (str(b, "currency") || "THB").toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) fail(tr("สกุลเงินไม่ถูกต้อง", "Invalid currency"));
+    if (currency !== "THB" && (await thbRate(this.db, currency)) === null) fail(tr(`ยังไม่มีอัตราแลกเปลี่ยน ${currency} จาก ธปท.`, `No ${currency} exchange rate from the Bank of Thailand yet`));
+    if (id !== undefined) {
+      // amounts already recorded are in the old currency: changing it would change what they mean
+      const [cur] = await this.db.select({ c: accounts.currency }).from(accounts).where(this.own(uid, id));
+      if (cur && cur.c !== currency) {
+        const [used] = await this.db.select({ id: transactions.id }).from(transactions)
+          .where(and(eq(transactions.userId, uid), or(eq(transactions.accountId, id), eq(transactions.toAccountId, id)))).limit(1);
+        if (used) fail(tr("บัญชีนี้มีรายการแล้ว เปลี่ยนสกุลเงินไม่ได้", "This account has transactions, so its currency can't change"));
+      }
+    }
     const type = str(b, "type") as (typeof TYPES)[number];
     if (!TYPES.includes(type)) fail(tr("ประเภทบัญชีไม่ถูกต้อง", "Invalid account type"));
     const institutionId = optInt(b, "institutionId");
@@ -96,6 +115,7 @@ export class AccountsService {
       interestRate = r.rate;
     }
     return {
+      currency,
       rateId,
       name,
       type,
@@ -118,7 +138,7 @@ export class AccountsService {
   }
 
   async update(uid: number, id: number, b: Body) {
-    const data = await this.read(uid, b);
+    const data = await this.read(uid, b, id);
     return found(await this.db.update(accounts).set({ ...data, updatedAt: new Date() }).where(this.own(uid, id)).returning({ id: accounts.id }), tr("บัญชี", "Account"));
   }
 

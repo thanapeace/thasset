@@ -64,6 +64,8 @@ export interface Account {
   name: string;
   type: AccountType;
   institutionId: number | null;
+  /** ISO code; the opening balance and the account's transactions are in it */
+  currency: string;
   openingBalance: string;
   openingDate: ISODate;
   /** Gross annual rate as a fraction ("0.015"). */
@@ -79,7 +81,12 @@ export interface Account {
 
 export interface AccountRow extends Account {
   institution: Institution | null;
+  /** in THB (0 when a foreign account has no rate yet) · used by every total */
   balance: number;
+  /** in the account's own currency */
+  balanceLocal: number;
+  /** THB per 1 unit of `currency` (1 for THB); null when no rate is stored */
+  fxRate: number | null;
   rate: number;
   yearlyInterest: number;
   /** name of the linked deposit product */
@@ -172,6 +179,8 @@ export interface CreditCard {
   cashRate: string;
   cashMinPercent: string;
   cashOpeningBalance: string;
+  /** statements cut on or before this date are marked paid (status only) */
+  paidStatementDate: ISODate | null;
   archived: boolean;
   createdAt: ISODateTime;
 }
@@ -200,7 +209,10 @@ export interface CardRow extends CreditCard {
   available: number;
   utilization: number;
   cycle: CardCycle;
+  /** the bill to pay next: the oldest closed statement not yet due and not paid off, else the open cycle */
   nextDue: CardCycle;
+  /** what is left to pay on that closed statement (0 = paid); null when nextDue is the open cycle */
+  nextDueAmount: number | null;
   cycleSpent: number;
   loans: LoanRow[];
   creditPlan: PayoffPlan;
@@ -215,7 +227,15 @@ export interface Transaction {
   id: number;
   date: ISODate;
   kind: TxnKind;
+  /** in the account's currency (card entries: THB) */
   amount: string;
+  /** THB value, for an account in another currency (null = `amount` is THB) */
+  amountThb: string | null;
+  /** a transfer between currencies: what arrived, in the destination account's currency */
+  toAmount: string | null;
+  /** a card charge made in another currency */
+  foreignAmount: string | null;
+  foreignCurrency: string | null;
   accountId: number | null;
   cardId: number | null;
   /** which line of the card: the card itself, or its cash / loan line */
@@ -229,8 +249,13 @@ export interface Transaction {
 /** A standing monthly transfer between two accounts (posted by a daily job as a normal transfer). */
 export interface RecurringTransfer {
   id: number;
-  accountId: number;
-  toAccountId: number;
+  kind: "income" | "expense" | "transfer";
+  /** null for an expense charged to a card */
+  accountId: number | null;
+  cardId: number | null;
+  /** a transfer's destination */
+  toAccountId: number | null;
+  categoryId: number | null;
   amount: string;
   /** 1–31; in shorter months it falls on the last day */
   day: number;
