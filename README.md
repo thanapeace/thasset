@@ -81,5 +81,7 @@ Checks: `pnpm test` · `pnpm check-types`. After changing `packages/db/src/schem
 - Keys saved in Settings are stored in the database (`app_settings`); the UI only ever shows their last 4 characters.
 - Account balance = opening balance + income − expense − transfers out + transfers in − card payments.
   Card balance = opening + charges − refunds − payments. Card spending counts as expense when charged.
+- DCA: a holding with a debit account posts each round daily (with the standing transfers): the money leaves the
+  account as a transfer, and the holding's cost and estimated units (at the last known price) go up.
 - Tax-free recurring deposits can't roll over until retirement; the deposit math caps rounds at the months left.
 - Not investment advice; the projection ignores taxes and volatility.

@@ -239,6 +239,13 @@
       "when": 1797839492394,
       "tag": "0033_multi_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798374720727,
+      "tag": "0034_dca_posting",
+      "breakpoints": true
     }
   ]
 }

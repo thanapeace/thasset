@@ -6,7 +6,7 @@ import { api } from "@/libs/api";
 import { formBody, formId, guard, type ActionState } from "@/libs/action";
 import { settingsMessages } from "@/containers/settings/messages";
 import { getMessages } from "@/i18n/server";
-import type { PriceSheetStatus } from "@thasset/shared";
+import type { PriceSheetStatus, SourceCheck } from "@thasset/shared";
 import { priceSheetMessages } from "@/containers/settings/PriceSheet/messages";
 
 export async function deleteInstitution(fd: FormData) {
@@ -46,6 +46,27 @@ export async function removeIntegration(fd: FormData) {
   if (!key) return;
   await api.delete(API.SETTINGS.INTEGRATION(key));
   revalidatePath("/", "layout");
+}
+
+/** Who the server says it is to the US SEC; blank removes it. */
+export async function saveEdgarContact(_: ActionState, fd: FormData): Promise<ActionState> {
+  const t = (await getMessages(settingsMessages)).edgar;
+  return guard(async () => {
+    await api.put(API.SETTINGS.EDGAR_CONTACT, { contact: String(fd.get("contact") ?? "") });
+    revalidatePath("/", "layout");
+    return t.saved;
+  });
+}
+
+/** Try SEC and Yahoo from the server; each result is also kept in the update history. */
+export async function testEdgar(_: ActionState): Promise<ActionState> {
+  const t = (await getMessages(settingsMessages)).edgar;
+  return guard(async () => {
+    const r = await api.post<SourceCheck>(API.SETTINGS.EDGAR_TEST);
+    revalidatePath("/", "layout");
+    if (!r.ok) throw new Error(r.message);
+    return t.testOk;
+  });
 }
 
 /** Save the user's Google Sheets link (the API checks it reads). */

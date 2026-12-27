@@ -1,10 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { num as toNum } from "@thasset/core";
-import { accounts, categories, creditCards, orm, transactions, type DB } from "@thasset/db";
+import { accounts, categories, creditCards, holdings, orm, transactions, type DB } from "@thasset/db";
 import { CategoriesService } from "@/categories/categories.service";
 import { DATABASE } from "@/common/database/database.module";
 import { type Body, fail, num, optInt, optNum, optStr, str } from "@/common/utils/body";
-import { thbRate } from "@thasset/jobs";
+import { addPurchase, holdingPriceOn, thbRate } from "@thasset/jobs";
 import { monthRange } from "@/common/utils/date";
 import { found, ownedOr404 } from "@/common/utils/owner";
 import { tr } from "@/common/i18n/locale";
@@ -169,7 +169,47 @@ export class TransactionsService {
     return { ...none, amountThb, toAmount };
   }
 
+  /**
+   * Money put into an investment: leaves the account as a transfer with no destination account (so it
+   * isn't an expense) and adds to the holding's cost and units. `units` empty = estimated at that day's price.
+   */
+  private async invest(uid: number, b: Body) {
+    const date = str(b, "date");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(tr("กรุณาเลือกวันที่", "Please choose a date"));
+    const amount = num(b, "amount", tr("จำนวนเงิน", "amount"));
+    if (amount <= 0) fail(tr("จำนวนเงินต้องมากกว่า 0", "Amount must be greater than 0"));
+    const source = str(b, "source");
+    const accountId = source.startsWith("a:") ? Number(source.slice(2)) : optInt(b, "accountId");
+    const holdingId = optInt(b, "holdingId");
+    const typed = optNum(b, "units");
+    if (typed !== null && typed <= 0) fail(tr("จำนวนหน่วยต้องมากกว่า 0", "Units must be greater than 0"));
+    const [[acc], [h]] = await Promise.all([
+      this.db.select().from(accounts).where(and(eq(accounts.id, accountId ?? 0), eq(accounts.userId, uid))),
+      this.db.select().from(holdings).where(and(eq(holdings.id, holdingId ?? 0), eq(holdings.userId, uid))),
+    ]);
+    if (!acc) return fail(tr("เลือกบัญชีที่จ่าย", "Choose the paying account"));
+    if (!h) return fail(tr("เลือกกองทุน/หุ้น", "Choose the fund / stock"));
+    const [accountFx, holdingFx] = await Promise.all([thbRate(this.db, acc.currency, date), thbRate(this.db, h.currency, date)]);
+    if (!accountFx || !holdingFx) {
+      const c = accountFx ? h.currency : acc.currency;
+      return fail(tr(`ยังไม่มีอัตราแลกเปลี่ยน ${c}`, `No ${c} exchange rate yet`));
+    }
+    const thb = Math.round(amount * accountFx * 100) / 100;
+    const local = acc.currency === h.currency ? amount : thb / holdingFx;
+    const price = typed === null ? await holdingPriceOn(this.db, h, date) : null;
+    if (typed === null && !price) fail(tr("ยังไม่มีราคาของรายการนี้ · ใส่จำนวนหน่วยที่ได้", "No price for this one yet · enter the units you received"));
+    return this.db.transaction(async (tx) => {
+      await tx.update(holdings).set(addPurchase({ thb, local, units: typed ?? local / price! })).where(and(eq(holdings.id, h.id), eq(holdings.userId, uid)));
+      const [row] = await tx.insert(transactions).values({
+        userId: uid, date, kind: "transfer", amount: String(amount), amountThb: acc.currency === "THB" ? null : String(thb),
+        accountId: acc.id, holdingId: h.id, note: optStr(b, "note"),
+      }).returning({ id: transactions.id });
+      return row!;
+    });
+  }
+
   async create(uid: number, b: Body) {
+    if (str(b, "kind") === "invest") return this.invest(uid, b);
     const [row] = await this.db.insert(transactions).values({ ...(await this.read(uid, b)), userId: uid }).returning({ id: transactions.id });
     return row!;
   }

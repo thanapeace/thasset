@@ -176,6 +176,7 @@ export function HoldingForm({ initial, hasSheet = false, accounts = [] }: {
           <option value="">{t.dca.noAccount}</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
+        {hasDca ? <span className="mt-1 block hint">{t.dca.accountHint}</span> : null}
       </Field>
       {hasDca ? (
         <>

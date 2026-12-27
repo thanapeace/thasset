@@ -138,6 +138,8 @@ export const transactions = pgTable("transactions", {
   /** Destination account for a transfer */
   toAccountId: integer("to_account_id").references(() => accounts.id, { onDelete: "cascade" }),
   categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
+  /** a DCA round (kind transfer, no destination account): the investment the money went into */
+  holdingId: integer("holding_id").references((): AnyPgColumn => holdings.id, { onDelete: "set null" }),
   note: text("note"),
   createdAt: created(),
 }, (t) => [index("transactions_user_date").on(t.userId, t.date), index("transactions_account").on(t.accountId), index("transactions_card").on(t.cardId)]);
@@ -259,6 +261,8 @@ export const holdings = pgTable("holdings", {
   dcaDay: integer("dca_day"),
   /** last day of the DCA plan; after it the DCA no longer counts (null = no end) */
   dcaEndDate: date("dca_end_date"),
+  /** DCA rounds up to this date are settled (posted, or before the plan was set); null = none yet, see postDca */
+  dcaPostedThrough: date("dca_posted_through", { mode: "string" }),
   /** DCA per month (THB): the amount, or weekly × 52 / 12 — kept for totals, tax and retirement */
   monthlyDca: money("monthly_dca").notNull().default("0"),
   note: text("note"),

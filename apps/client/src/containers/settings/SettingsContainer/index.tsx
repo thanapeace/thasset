@@ -1,10 +1,10 @@
-import type { AuthProviders, Category, DataSource, Institution, Integration, IntegrationKey, JobRun, Me } from "@thasset/shared";
+import type { AuthProviders, Category, DataSource, EdgarContact, Institution, Integration, IntegrationKey, JobRun, Me } from "@thasset/shared";
 import { canSignUp, isDemoUser } from "@/libs/mode";
 import { ActionForm } from "@/components/ActionForm";
 import { DeleteButton } from "@/components/DeleteButton";
 import { SubmitButton } from "@/components/SubmitButton";
 import { BankDot, Field, PageHeader, Section } from "@/components/ui";
-import { addCategory, deleteInstitution, importBackup, removeIntegration, saveIntegrations, toggleCategory } from "@/app/api/settings/actions/settings.action";
+import { addCategory, deleteInstitution, importBackup, removeIntegration, saveEdgarContact, saveIntegrations, testEdgar, toggleCategory } from "@/app/api/settings/actions/settings.action";
 import { changePassword, deleteAccount } from "@/app/api/auth/actions/auth.action";
 import Link from "next/link";
 import { GoogleButton } from "@/components/GoogleButton";
@@ -45,12 +45,13 @@ export async function SettingsContainer() {
   // the shared demo account: no password change, Google link or delete (the API refuses them too)
   const demo = isDemoUser(me.username);
   const none = <T,>() => Promise.resolve([] as T[]);
-  const [inst, cats, runs, sources, integrations] = await Promise.all([
+  const [inst, cats, runs, sources, integrations, edgar] = await Promise.all([
     admin ? api.get<Institution[]>(API.INSTITUTIONS.ROOT) : none<Institution>(),
     member ? api.get<Category[]>(API.CATEGORIES.LIST(true)) : none<Category>(),
     admin ? api.get<JobRun[]>(API.SETTINGS.JOB_RUNS(15)) : none<JobRun>(),
     admin ? api.get<DataSource[]>(API.SETTINGS.SOURCES) : none<DataSource>(),
     admin ? api.get<Integration[]>(API.SETTINGS.INTEGRATIONS) : none<Integration>(),
+    admin ? api.get<EdgarContact>(API.SETTINGS.EDGAR_CONTACT) : null,
   ]);
   /** only institutions with data (rates, or the user's accounts / cards) */
   const banks = inst.filter((i) => i.hasData);
@@ -156,6 +157,23 @@ export async function SettingsContainer() {
                 </form>
               ))}
             </div>
+          ) : null}
+        </Section> : null}
+
+        {edgar ? <Section title={t.edgar.title}>
+          <ActionForm action={saveEdgarContact} resetOnSuccess={false} className="space-y-3" data-testid="edgar-form">
+            <Field label={t.edgar.label}>
+              <Input className="input" name="contact" maxLength={200} autoComplete="off" disabled={edgar.fromEnv}
+                defaultValue={edgar.fromEnv ? "" : edgar.contact ?? ""} placeholder={edgar.fromEnv ? t.integrations.fromEnv : cm.eg("Jane Doe jane@example.com")} />
+              <span className="mt-1 block hint">{t.edgar.note}</span>
+            </Field>
+            {edgar.fromEnv ? null : <div className="form-actions"><SubmitButton>{t.edgar.save}</SubmitButton></div>}
+          </ActionForm>
+          {edgar.contact ? (
+            <ActionForm action={testEdgar} className="mt-3 border-t border-line pt-3" data-testid="edgar-test">
+              <p className="mb-2 hint">{t.edgar.testNote}</p>
+              <SubmitButton variant="ghost">{t.edgar.test}</SubmitButton>
+            </ActionForm>
           ) : null}
         </Section> : null}
 

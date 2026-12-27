@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthlyDueDates, nextMonthlyDue } from "./recurring";
+import { dcaDueDates, monthlyDueDates, nextMonthlyDue } from "./recurring";
 
 describe("monthlyDueDates", () => {
   it("lists each month's date from the start up to today", () => {
@@ -22,6 +22,28 @@ describe("monthlyDueDates", () => {
   });
   it("crosses the year end", () => {
     expect(monthlyDueDates({ day: 15, startDate: "2026-12-01", endDate: null }, null, "2027-01-20")).toEqual(["2026-12-15", "2027-01-15"]);
+  });
+});
+
+describe("dcaDueDates", () => {
+  const weekly = (day: number, endDate: string | null = null) => ({ frequency: "weekly" as const, day, endDate });
+  it("lists each week's day after the last settled date", () => {
+    expect(dcaDueDates(weekly(2), "2026-12-20", "2027-01-05")).toEqual(["2026-12-22", "2026-12-29", "2027-01-05"]);
+  });
+  it("never repeats the settled date itself", () => {
+    expect(dcaDueDates(weekly(2), "2026-12-22", "2026-12-28")).toEqual([]);
+    expect(dcaDueDates(weekly(2), "2026-12-22", "2026-12-29")).toEqual(["2026-12-29"]);
+  });
+  it("handles every weekday, Sunday included", () => {
+    // 2026-12-20 is a Sunday
+    expect([1, 2, 3, 4, 5, 6, 7].map((d) => dcaDueDates(weekly(d), "2026-12-20", "2026-12-27")[0]))
+      .toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"]);
+  });
+  it("stops at the end date", () => {
+    expect(dcaDueDates(weekly(2, "2026-12-31"), "2026-12-20", "2027-02-01")).toEqual(["2026-12-22", "2026-12-29"]);
+  });
+  it("monthly: the last day in shorter months, after the settled date", () => {
+    expect(dcaDueDates({ frequency: "monthly", day: 31, endDate: null }, "2027-01-31", "2027-03-31")).toEqual(["2027-02-28", "2027-03-31"]);
   });
 });
 

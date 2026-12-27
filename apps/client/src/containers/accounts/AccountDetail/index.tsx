@@ -50,7 +50,7 @@ export async function AccountDetail({ account: a, accounts, month, href }: {
     const cat = x.categoryId ? catBy.get(x.categoryId) : undefined;
     if (x.kind === "transfer") {
       const incoming = x.toAccountId === a.id;
-      const other = incoming ? (x.cardId ? cardName.get(x.cardId) : accName.get(x.accountId!)) : accName.get(x.toAccountId!);
+      const other = incoming ? (x.cardId ? cardName.get(x.cardId) : accName.get(x.accountId!)) : x.toAccountId ? accName.get(x.toAccountId) : d.investment;
       // a transfer between currencies: what arrived here is toAmount
       return { x, signed: incoming ? (x.toAmount !== null ? num(x.toAmount) : amount) : -amount, label: incoming ? d.transferIn(other ?? "?") : d.transferOut(other ?? "?"), icon: "transfer" as const, cat };
     }

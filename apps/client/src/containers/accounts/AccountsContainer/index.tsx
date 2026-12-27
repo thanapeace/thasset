@@ -1,3 +1,5 @@
+import { deleteAccount } from "@/app/api/accounts/actions/account.action";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Modal } from "@/components/Modal";
 import Link from "next/link";
 import { DisplayMoney } from "@/components/DisplayMoney";
@@ -81,7 +83,8 @@ export async function AccountsContainer({ sp }: { sp: { edit?: string; archived?
           <div className="table-scroll">
             <table className="w-full">
               <thead><tr>
-                <th className="th">{t.list.account}</th><th className="th">{t.list.type}</th><th className="th text-right">{t.list.balance}</th>
+                <th className="th">{t.list.account}</th><th className="th hidden sm:table-cell">{t.list.type}</th><th className="th text-right">{t.list.balance}</th>
+                <th className="th"><span className="sr-only">{c.edit} / {c.delete}</span></th>
               </tr></thead>
               <tbody>
                 {visible.map((a) => (
@@ -90,9 +93,9 @@ export async function AccountsContainer({ sp }: { sp: { edit?: string; archived?
                     <td className="td">
                       <Link scroll={false} href={href({ detail: String(a.id), dm: undefined })} aria-label={t.list.open(a.name)}
                         className="font-medium after:absolute after:inset-0 after:content-['']">{a.name}</Link>
-                      <div className="hint"><BankDot color={a.institution?.color} name={a.institution?.nameTh ?? t.byBank.unspecified} /></div>
+                      <div className="hint"><BankDot color={a.institution?.color} name={a.institution?.nameTh ?? t.byBank.unspecified} /><span className="sm:hidden"> · {labels.accountType[a.type]}</span></div>
                     </td>
-                    <td className="td text-ink-2">{labels.accountType[a.type]}</td>
+                    <td className="td hidden text-ink-2 sm:table-cell">{labels.accountType[a.type]}</td>
                     <td className="td-num font-medium">
                       {a.currency === "THB" ? <DisplayMoney value={a.balance} /> : (
                         <>
@@ -101,6 +104,13 @@ export async function AccountsContainer({ sp }: { sp: { edit?: string; archived?
                           <span className="block text-xs font-normal">{a.fxRate === null ? <span className="hint">{t.list.noRate}</span> : <DisplayMoney value={a.balance} />}</span>
                         </>
                       )}
+                    </td>
+                    {/* above the row's link, so these buttons get their own clicks */}
+                    <td className="td w-px">
+                      <div className="relative z-10 flex flex-col items-end gap-1 whitespace-nowrap sm:flex-row sm:items-center sm:justify-end sm:gap-1.5">
+                        <Link scroll={false} href={href({ edit: String(a.id), detail: undefined, dm: undefined })} className="btn-sm">{c.edit}</Link>
+                        <DeleteButton action={deleteAccount} id={a.id} confirmText={t.list.confirmDelete(a.name)} />
+                      </div>
                     </td>
                   </tr>
                 ))}

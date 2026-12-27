@@ -74,6 +74,8 @@ export const API = {
     INTEGRATION: (key: string) => `/settings/integrations/${key}`,
     JOB_RUNS: (limit: number) => `/settings/job-runs${q({ limit })}`,
     PRICE_SHEET: "/settings/price-sheet",
+    EDGAR_CONTACT: "/settings/edgar-contact",
+    EDGAR_TEST: "/settings/edgar-contact/test",
     PRICE_SHEET_HOLDINGS: "/settings/price-sheet/holdings",
   },
   TAX: "/tax",
