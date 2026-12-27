@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import { Cron } from "croner";
 import type { DB } from "@thasset/db";
-import { postRecurringTransfers, refreshAllPrices, refreshBotFx, refreshSecFunds, refreshUsSymbols } from "@thasset/jobs";
+import { postDca, postRecurringTransfers, refreshAllPrices, refreshBotFx, refreshSecFunds, refreshUsSymbols } from "@thasset/jobs";
 import { exchangeRates, orm, secFunds, symbols } from "@thasset/db";
 import { env } from "@/common/configs/configuration";
 import { AuthService } from "@/auth/auth.service";
@@ -37,7 +37,7 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
     // daily: SEC Thailand fund list for fund search
     this.fundsJob = new Cron("45 4 * * *", { timezone: env.timezone, protect: true }, () => this.refreshFunds());
     void this.refreshFundsIfStale();
-    // daily, just after midnight: post standing monthly transfers that are due (and catch up on start)
+    // daily, just after midnight: post standing monthly transfers and DCA rounds that are due (and catch up on start)
     this.recurringJob = new Cron("5 0 * * *", { timezone: env.timezone, protect: true }, () => this.postRecurring());
     void this.postRecurring();
     // daily: drop guest accounts nobody has opened for GUEST_TTL_DAYS
@@ -89,6 +89,8 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
   private async postRecurring() {
     const r = await postRecurringTransfers(this.db).catch((e) => ({ message: `recurring transfers crashed: ${(e as Error).message}` }));
     this.logger.log(r.message);
+    const dca = await postDca(this.db).catch((e) => ({ message: `dca crashed: ${(e as Error).message}` }));
+    this.logger.log(dca.message);
   }
 
   private async refreshFunds() {
@@ -120,7 +122,7 @@ export class CronService implements OnApplicationBootstrap, OnApplicationShutdow
       case "cleanup":
         return `removed ${await this.auth.deleteStaleGuests()} inactive guest account(s)`;
       case "recurring":
-        return (await postRecurringTransfers(this.db)).message;
+        return `${(await postRecurringTransfers(this.db)).message} · ${(await postDca(this.db)).message}`;
     }
   }
 

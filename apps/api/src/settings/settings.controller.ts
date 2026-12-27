@@ -1,9 +1,9 @@
-import { BadRequestException, Body, ForbiddenException, Controller, DefaultValuePipe, Delete, Get, Inject, Param, ParseIntPipe, Put, Query } from "@nestjs/common";
+import { BadRequestException, Body, ForbiddenException, Controller, DefaultValuePipe, Delete, Get, Inject, Param, ParseIntPipe, Post, Put, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { type DB, getSettings, getUserSetting, holdings, jobRuns, orm, SETTING, type SettingKey, setSetting, setUserSetting, USER_SETTING } from "@thasset/db";
-import { botConfig, secKeys } from "@thasset/jobs";
-import { fetchPriceSheet, priceSheetTemplate, sheetCsvUrl } from "@thasset/market";
-import type { DataSource, Integration, IntegrationKey, PriceSheetStatus } from "@thasset/shared";
+import { botConfig, edgarContact, probeScreenerSources, secKeys } from "@thasset/jobs";
+import { fetchPriceSheet, isEdgarContact, priceSheetTemplate, sheetCsvUrl } from "@thasset/market";
+import type { DataSource, EdgarContact, Integration, SourceCheck, IntegrationKey, PriceSheetStatus } from "@thasset/shared";
 import type { SessionUser } from "@/common/auth/session-user";
 import { CurrentUser, Uid } from "@/common/decorators/user.decorator";
 import { DATABASE } from "@/common/database/database.module";
@@ -67,6 +67,32 @@ export class SettingsController {
     if (!isIntegration(key)) throw new BadRequestException(tr("ไม่รู้จักคีย์นี้", "Unknown key"));
     await setSetting(this.db, INTEGRATIONS[key].setting, null);
     return this.integrations(user);
+  }
+
+  /** Name / email the server gives the US SEC with every EDGAR request. Admin only. */
+  @Get("edgar-contact")
+  async edgarContact(@CurrentUser() user: SessionUser): Promise<EdgarContact> {
+    if (!user.isAdmin) throw new ForbiddenException(tr("เฉพาะแอดมิน", "Admin only"));
+    return edgarContact(this.db);
+  }
+
+  /** Body { contact }: blank removes it. */
+  @Put("edgar-contact")
+  async saveEdgarContact(@CurrentUser() user: SessionUser, @Body() body: { contact?: unknown }): Promise<EdgarContact> {
+    if (!user.isAdmin) throw new ForbiddenException(tr("เฉพาะแอดมิน", "Admin only"));
+    const contact = typeof body?.contact === "string" ? body.contact.trim() : "";
+    // it goes into an HTTP header
+    if (contact && !isEdgarContact(contact)) throw new BadRequestException(tr("ใช้ตัวอักษรอังกฤษบรรทัดเดียว ไม่เกิน 200 ตัว", "Use one line of English characters, 200 at most"));
+    await setSetting(this.db, SETTING.SEC_EDGAR_CONTACT, contact || null);
+    return edgarContact(this.db);
+  }
+
+  /** Try SEC data, a 10-K document and Yahoo prices once from this server. */
+  @Post("edgar-contact/test")
+  async testEdgar(@CurrentUser() user: SessionUser): Promise<SourceCheck> {
+    if (!user.isAdmin) throw new ForbiddenException(tr("เฉพาะแอดมิน", "Admin only"));
+    if (!(await edgarContact(this.db)).contact) throw new BadRequestException(tr("บันทึกช่องทางติดต่อก่อน", "Save a contact first"));
+    return probeScreenerSources(this.db, user.id);
   }
 
   /** This user's price sheet: saved link, a paste-ready template, and whether it reads. */

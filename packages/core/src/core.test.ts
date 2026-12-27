@@ -53,13 +53,13 @@ describe("credit card", () => {
     expect(c.dueDate).toEqual(new Date(2026, 1, 5));
   });
 
-  it("is due the month after the statement even when dueDay > statementDay", () => {
-    const c = cycleFor(new Date(2026, 0, 2), 3, 23); // statement 3 Jan
-    expect(c.statementDate).toEqual(new Date(2026, 0, 3));
-    expect(c.dueDate).toEqual(new Date(2026, 1, 23)); // after the next cut-off (3 Feb)
-    // on 12 Jan two statements are open: 3 Dec (due 23 Jan) and 3 Jan (due 23 Feb); the older one is next
-    expect(pendingStatements(new Date(2026, 0, 12), 3, 23).map((c) => c.dueDate)).toEqual([new Date(2026, 0, 23), new Date(2026, 1, 23)]);
-    expect(nextDue(new Date(2026, 0, 12), 3, 23).dueDate).toEqual(new Date(2026, 0, 23));
+  it("is due in the statement's own month when dueDay > statementDay", () => {
+    // statement 3rd, due 23rd: 3 Dec is due 23 Dec, not 23 Jan
+    expect(pendingStatements(new Date(2026, 11, 20), 3, 23).map((c) => [c.statementDate, c.dueDate])).toEqual([[new Date(2026, 11, 3), new Date(2026, 11, 23)]]);
+    expect(pendingStatements(new Date(2026, 11, 23), 3, 23)).toHaveLength(1); // still open on the due date
+    // after 23 Dec the next bill is 3 Jan's, due 23 Jan
+    const c = nextDue(new Date(2026, 11, 27), 3, 23);
+    expect([c.statementDate, c.dueDate]).toEqual([new Date(2027, 0, 3), new Date(2027, 0, 23)]);
   });
 
   it("between the cut-off and the due date, the closed statement is next", () => {

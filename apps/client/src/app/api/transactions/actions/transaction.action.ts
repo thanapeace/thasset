@@ -13,7 +13,7 @@ export async function saveTransaction(_: ActionState, fd: FormData): Promise<Act
     const id = formId(fd);
     // a new income / expense / transfer marked "every month" becomes a monthly schedule (posted when due)
     const kind = fd.get("kind");
-    if (!id && kind !== "card_payment" && fd.get("repeat") === "on") {
+    if (!id && kind !== "card_payment" && kind !== "invest" && fd.get("repeat") === "on") {
       const source = String(fd.get("source") ?? "");
       if (!source.startsWith("a:") && !(kind === "expense" && source.startsWith("c:"))) throw new Error(t.repeatNeedsAccount);
       await api.post(API.RECURRING.ROOT, formBody(fd));

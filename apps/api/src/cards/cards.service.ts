@@ -59,8 +59,7 @@ export class CardsService {
       const installmentMonthly = cardLoans.reduce((s, l) => s + l.status.payment, 0);
       const cycle = cycleFor(today, c.statementDay, c.dueDay);
       // the bill to pay next: while a closed statement's due date hasn't passed, that statement (between
-      // cut-off and due date), even once paid (then its amount is 0); with two open, the older one still
-      // owing. Only after the due date does the card move on to the open cycle. The starting balance
+      // cut-off and due date), even once paid (then its amount is 0). Only after the due date does the card move on to the open cycle. The starting balance
       // counts as already billed (a card added between cut-off and due date owes it on this statement).
       // A statement marked paid (paidStatementDate) counts as paid, without changing what the card owes.
       const pending = pendingStatements(today, c.statementDay, c.dueDay);

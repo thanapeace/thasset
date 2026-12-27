@@ -241,6 +241,8 @@ export interface Transaction {
   /** which line of the card: the card itself, or its cash / loan line */
   cardLine: "credit" | "cash";
   toAccountId: number | null;
+  /** a DCA round: the investment the money went into (a transfer with no destination account) */
+  holdingId: number | null;
   categoryId: number | null;
   note: string | null;
   createdAt: ISODateTime;
@@ -585,6 +587,19 @@ export interface Integration {
   fromEnv: boolean;
   /** Last 4 characters, for recognising which key is saved. */
   hint: string | null;
+}
+
+/** What the server sends the US SEC as its User-Agent (admin only). */
+export interface EdgarContact {
+  contact: string | null;
+  /** Set by an env var on the server: read-only here. */
+  fromEnv: boolean;
+}
+
+/** Result of testing the stock screener's data sources from the server. */
+export interface SourceCheck {
+  ok: boolean;
+  message: string;
 }
 
 export interface LoginResponse {

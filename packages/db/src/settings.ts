@@ -8,6 +8,8 @@ export const SETTING = {
   SEC_API_KEY: "sec_api_key",
   SEC_API_KEY_SECONDARY: "sec_api_key_secondary",
   BOT_API_TOKEN: "bot_api_token",
+  /** who we are, sent to the US SEC as the User-Agent */
+  SEC_EDGAR_CONTACT: "sec_edgar_contact",
   GOOGLE_CLIENT_ID: "google_client_id",
   GOOGLE_CLIENT_SECRET: "google_client_secret",
 } as const;

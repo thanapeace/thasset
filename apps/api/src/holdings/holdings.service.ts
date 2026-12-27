@@ -186,9 +186,17 @@ export class HoldingsService {
         .where(and(eq(accounts.id, data.dcaAccountId), eq(accounts.userId, uid)));
       if (!acc) fail(tr("ไม่พบบัญชีที่หักเงิน DCA", "The DCA account wasn't found"));
     }
+    // a new or changed plan posts from its next round; earlier rounds are in the units and cost typed in
+    let dcaPostedThrough: string | undefined = todayISO();
+    if (id) {
+      const [old] = await this.db.select().from(holdings).where(this.own(uid, id));
+      const same = old && Number(old.dcaAmount) === Number(data.dcaAmount) && old.dcaFrequency === data.dcaFrequency
+        && old.dcaDay === data.dcaDay && old.dcaAccountId === data.dcaAccountId && !(old.dcaEndDate && old.dcaEndDate < todayISO());
+      if (same) dcaPostedThrough = undefined; // left as it is
+    }
     let savedId = id;
-    if (id) found(await this.db.update(holdings).set(data).where(this.own(uid, id)).returning({ id: holdings.id }), tr("กองทุน/หุ้น", "Fund / stock"));
-    else savedId = (await this.db.insert(holdings).values({ ...data, userId: uid }).returning({ id: holdings.id }))[0]!.id;
+    if (id) found(await this.db.update(holdings).set({ ...data, dcaPostedThrough }).where(this.own(uid, id)).returning({ id: holdings.id }), tr("กองทุน/หุ้น", "Fund / stock"));
+    else savedId = (await this.db.insert(holdings).values({ ...data, dcaPostedThrough, userId: uid }).returning({ id: holdings.id }))[0]!.id;
     const result: SaveHoldingResult = { id: savedId! };
     if (data.priceSource !== "manual") {
       try {

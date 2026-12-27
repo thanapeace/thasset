@@ -7,6 +7,6 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string; edit?: string; q?: string; n?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string; edit?: string; rec?: string; q?: string; bank?: string; n?: string }> }) {
   return <TransactionsContainer sp={await searchParams} />;
 }

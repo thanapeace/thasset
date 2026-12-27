@@ -1,4 +1,4 @@
-import { monthlyDueDates } from "@thasset/core";
+import { dcaDueDates, monthlyDueDates } from "@thasset/core";
 import { type DB, accounts, creditCards, exchangeRates, fxRates, recurringTransfers, secDividends, secFunds, symbols, getSettings, getUserSetting, holdings, institutions, interestRates, jobRuns, prices, orm, SETTING, transactions, USER_SETTING } from "@thasset/db";
 import { fetchAllSecFunds, fetchSecDividends, fetchBotFx, fetchFxToThb, fetchGoogleQuote, fetchPriceSheet, fetchSecNav, fetchUsSymbols, type PriceSheet, type SecKey } from "@thasset/market";
 
@@ -330,3 +330,82 @@ export async function postRecurringTransfers(db: DB, userId?: number, on = today
   if (updated || failed.length) await log(db, "recurring", res, userId);
   return res;
 }
+
+/** The holding's price for a round on `date`: the latest known by then, else the first one after it. */
+export async function holdingPriceOn(db: DB, h: typeof holdings.$inferSelect, date: string): Promise<number | null> {
+  if (h.priceSource === "manual") return Number(h.manualPrice) || null;
+  const [before] = await db.select({ price: prices.price }).from(prices)
+    .where(and(eq(prices.holdingId, h.id), orm.lte(prices.date, date))).orderBy(orm.desc(prices.date)).limit(1);
+  const [row] = before ? [before] : await db.select({ price: prices.price }).from(prices)
+    .where(eq(prices.holdingId, h.id)).orderBy(orm.asc(prices.date)).limit(1);
+  return Number(row?.price ?? h.manualPrice) || null;
+}
+
+/** The columns a purchase adds to a holding: its baht cost, cost in its own currency, and units. */
+export function addPurchase(p: { thb: number; local: number; units: number }) {
+  return {
+    units: sql`${holdings.units} + ${p.units.toFixed(6)}::numeric`,
+    costTotal: sql`${holdings.costTotal} + ${String(round2(p.thb))}::numeric`,
+    // null = not given (derived from the baht cost): stays that way
+    costLocal: sql`${holdings.costLocal} + ${String(round2(p.local))}::numeric`,
+  };
+}
+
+/**
+ * Post the DCA rounds that have come due (every user's, or only `userId`'s): the money leaves the debit
+ * account as a transfer into the holding (so it isn't an expense), and the holding's cost and units go up
+ * by the round. Units are an estimate at the last known price; the user corrects them from the fund house.
+ * dcaPostedThrough moves in the same DB transaction, and only from the value read here, so a missed run
+ * catches up and nothing posts twice. A plan from before rounds were posted starts after the later of the
+ * day the holding was added and the account's opening date: earlier rounds are in the figures typed in then.
+ */
+export async function postDca(db: DB, userId?: number, on = today()): Promise<JobResult> {
+  const list = await db.select({ h: holdings, account: accounts }).from(holdings)
+    .innerJoin(accounts, and(eq(accounts.id, holdings.dcaAccountId), eq(accounts.userId, holdings.userId)))
+    .where(and(eq(holdings.archived, false), orm.gt(holdings.dcaAmount, "0"), userId === undefined ? undefined : eq(holdings.userId, userId)));
+  const failed: JobResult["failed"] = [];
+  let updated = 0;
+  for (const { h, account } of list) {
+    const added = h.createdAt.toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+    const settled = h.dcaPostedThrough ?? added;
+    const after = settled > account.openingDate ? settled : account.openingDate;
+    const due = dcaDueDates({ frequency: h.dcaFrequency, day: h.dcaDay ?? 1, endDate: h.dcaEndDate }, after, on);
+    if (!due.length) continue;
+    try {
+      if (account.archived) throw new Error("account archived");
+      const thb = Number(h.dcaAmount);
+      const rounds = await Promise.all(due.map(async (date) => {
+        const [accountFx, holdingFx, price] = await Promise.all([thbRate(db, account.currency, date), thbRate(db, h.currency, date), holdingPriceOn(db, h, date)]);
+        if (!accountFx || !holdingFx) throw new Error(`no ${accountFx ? h.currency : account.currency} exchange rate`);
+        if (!price) throw new Error("no price yet");
+        return { date, amount: round2(thb / accountFx), local: thb / holdingFx, units: thb / holdingFx / price };
+      }));
+      updated += await db.transaction(async (tx) => {
+        const moved = await tx.update(holdings).set({
+          dcaPostedThrough: due.at(-1)!,
+          ...addPurchase({ thb: thb * due.length, local: rounds.reduce((s, r) => s + r.local, 0), units: rounds.reduce((s, r) => s + r.units, 0) }),
+        }).where(and(eq(holdings.id, h.id), sql`${holdings.dcaPostedThrough} is not distinct from ${h.dcaPostedThrough}::date`))
+          .returning({ id: holdings.id });
+        if (!moved.length) return 0; // another run got there first
+        await tx.insert(transactions).values(rounds.map((r) => ({
+          userId: h.userId, date: r.date, kind: "transfer" as const, amount: String(r.amount),
+          amountThb: account.currency === "THB" ? null : String(thb),
+          accountId: account.id, holdingId: h.id, note: `DCA ${h.name}`,
+        })));
+        return rounds.length;
+      });
+    } catch (e) {
+      failed.push({ name: h.name, error: (e as Error).message });
+    }
+  }
+  const res: JobResult = {
+    ok: failed.length === 0,
+    updated,
+    failed,
+    message: `dca: ${updated} posted${failed.length ? `, ${failed.length} skipped` : ""}`,
+  };
+  if (updated || failed.length) await log(db, "dca", res, userId);
+  return res;
+}
+
+export * from "./screener/edgar";

@@ -6,3 +6,5 @@ export * from "./bot-products";
 export * from "./xlsx";
 export * from "./us-symbols";
 export * from "./bot-fx";
+export * from "./edgar";
+export * from "./yahoo-history";

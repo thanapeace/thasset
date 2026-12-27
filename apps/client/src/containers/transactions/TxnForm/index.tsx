@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { ActionForm } from "@/components/ActionForm";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -10,6 +11,7 @@ import { useMessages } from "@/i18n/client";
 import { transactionsMessages } from "../messages";
 import { Input, Select } from "@/components/Field";
 import { MONEY_CURRENCIES } from "@/constants/currency";
+import { PATHS } from "@/constants/path";
 
 type Opt = { id: number; name: string };
 /** an account and the currency its amounts are in */
@@ -23,10 +25,10 @@ export type TxnInitial = {
   toAmount?: string | null; foreignAmount?: string | null; foreignCurrency?: string | null;
 };
 
-const KINDS = ["expense", "income", "transfer", "card_payment"] as const;
+const KINDS = ["expense", "income", "transfer", "card_payment", "invest"] as const;
 
-export function TxnForm({ accounts, cards, categories, initial, today }: {
-  accounts: AccOpt[]; cards: CardOpt[]; categories: Cat[]; initial?: TxnInitial; today: string;
+export function TxnForm({ accounts, cards, categories, holdings, initial, today }: {
+  accounts: AccOpt[]; cards: CardOpt[]; categories: Cat[]; holdings: Opt[]; initial?: TxnInitial; today: string;
 }) {
   const t = useMessages(transactionsMessages).form;
   const cm = useMessages(common);
@@ -36,7 +38,7 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
     ? initial.kind === "card_payment" ? `a:${initial.accountId}`
       : initial.cardId ? cardKey(initial.cardId, initial.cardLine) : `a:${initial.accountId}`
     : "";
-  const form = useForm<{ kind: TxnInitial["kind"]; repeat: boolean; date: string; source: string; toAccountId: string; foreignCurrency: string }>({
+  const form = useForm<{ kind: (typeof KINDS)[number]; repeat: boolean; date: string; source: string; toAccountId: string; foreignCurrency: string }>({
     defaultValues: {
       kind: initial?.kind ?? "expense", repeat: false, date: initial?.date ?? today, source,
       toAccountId: initial?.toAccountId ? String(initial.toAccountId) : "", foreignCurrency: initial?.foreignCurrency ?? "THB",
@@ -54,7 +56,9 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
   // card payments: baht accounts only (cards bill in baht)
   const payFrom = kind === "card_payment" ? accounts.filter((a) => a.currency === "THB") : accounts;
   // a new income, expense or transfer can repeat every month (with an optional end date)
-  const canRepeat = !initial && kind !== "card_payment";
+  const canRepeat = !initial && kind !== "card_payment" && kind !== "invest";
+  // investing is recorded new only: an edit can't undo the units already added
+  const kinds = initial ? KINDS.filter((k) => k !== "invest") : KINDS;
   const repeat = canRepeat && form.watch("repeat");
   const date = form.watch("date");
   const r = useMessages(transactionsMessages).recurring;
@@ -66,7 +70,7 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}
       <input type="hidden" {...form.register("kind")} />
       <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-2 p-1">
-        {KINDS.map((k) => (
+        {kinds.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => form.setValue("kind", k, { shouldDirty: true })}
             className={`rounded-md px-3 py-1.5 text-sm ${kind === k ? "bg-surface font-medium shadow-sm" : "text-ink-2"}`}>
             {t.kinds[k]}
@@ -98,6 +102,14 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.currency === "THB" ? "" : ` · ${a.currency}`}</option>)}
             </Select>
           </Field>
+        ) : kind === "invest" ? (
+          <Field label={t.holding}>
+            <Select className="input" name="holdingId" defaultValue="" required>
+              <option value="" disabled>{t.choose}</option>
+              {holdings.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </Select>
+            {holdings.length === 0 ? <span className="mt-1 block hint">{t.needHolding.before}<Link className="underline" href={PATHS.INVESTMENTS}>{t.needHolding.link}</Link>{t.needHolding.after}</span> : null}
+          </Field>
         ) : kind === "card_payment" ? (
           <Field label={t.cardToPay}>
             <Select className="input" name="cardTarget" defaultValue={initial?.cardId ? cardKey(initial.cardId, initial.cardLine) : ""} required>
@@ -115,6 +127,17 @@ export function TxnForm({ accounts, cards, categories, initial, today }: {
           </Field>
         )}
       </div>
+      {kind === "invest" ? (
+        <>
+          <div className="grid-fluid-4">
+            <Field label={t.units}>
+              <Input className="input num" name="units" inputMode="decimal" />
+              <span className="mt-1 block hint">{t.unitsHint}</span>
+            </Field>
+          </div>
+          <p className="hint">{t.investHint}</p>
+        </>
+      ) : null}
       {kind === "transfer" && toCur !== fromCur ? (
         <div className="grid-fluid-4">
           <Field label={t.toAmount(toCur)}>

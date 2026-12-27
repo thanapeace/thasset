@@ -151,7 +151,7 @@ export class ImportService {
       for (const r of data.transactions) {
         const accountId = ref(acc, r.accountId), toAccountId = ref(acc, r.toAccountId), cardId = ref(card, r.cardId);
         if (accountId === undefined || toAccountId === undefined || cardId === undefined) { skipped++; continue; }
-        txns.push({ ...values(transactions, r), userId: uid, accountId, toAccountId, cardId, categoryId: ref(cat, r.categoryId) ?? null });
+        txns.push({ ...values(transactions, r), userId: uid, accountId, toAccountId, cardId, categoryId: ref(cat, r.categoryId) ?? null, holdingId: ref(hold, r.holdingId) ?? null });
       }
       await insertMany(tx, transactions, txns);
 

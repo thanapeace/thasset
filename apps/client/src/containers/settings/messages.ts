@@ -43,6 +43,12 @@ export const settingsMessages = defineMessages({
         google_client_secret: { label: "Google — Client secret", help: "ได้มาพร้อม Client ID", remove: "ลบ Google Client secret" },
       } as Record<Key, { label: string; help: string; remove: string }>,
     },
+    edgar: {
+      title: "ข้อมูลหุ้นอเมริกา (SEC)", label: "ช่องทางติดต่อที่แจ้ง SEC",
+      note: "SEC ให้ผู้ดึงข้อมูลอัตโนมัติแจ้งชื่อและอีเมลที่ติดต่อได้ · ค่านี้จะถูกส่งให้ SEC (sec.gov) ทุกครั้งที่เซิร์ฟเวอร์ดึงงบ · เว้นว่างแล้วบันทึกเพื่อลบ",
+      save: "บันทึก", saved: "บันทึกช่องทางติดต่อแล้ว", test: "ทดสอบการเชื่อมต่อ", testOk: "เชื่อมต่อ SEC, ไฟล์ 10-K และ Yahoo ได้ครบ",
+      testNote: "ลองดึงงบ ไฟล์ 10-K และราคาหุ้นอย่างละครั้ง · ผลอยู่ในประวัติการอัปเดตด้านล่างด้วย",
+    },
     jobs: { title: "ประวัติการอัปเดตอัตโนมัติ" },
     institutions: {
       title: (n: number) => `ธนาคาร / สถาบันการเงิน (${n})`,
@@ -94,6 +100,12 @@ export const settingsMessages = defineMessages({
         google_client_id: { label: "Google — Client ID (Sign in with Google)", help: "Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application)", remove: "Remove Google client ID" },
         google_client_secret: { label: "Google — Client secret", help: "Comes with the client ID", remove: "Remove Google client secret" },
       },
+    },
+    edgar: {
+      title: "US stock data (SEC)", label: "Contact given to the SEC",
+      note: "The SEC asks automated clients for a name and a reachable email · this is sent to the SEC (sec.gov) with every filing the server downloads · save it empty to remove it",
+      save: "Save", saved: "Contact saved", test: "Test connection", testOk: "SEC, 10-K documents and Yahoo all work",
+      testNote: "Downloads one set of filings, one 10-K and one price history · the result is also in the update history below",
     },
     jobs: { title: "Automatic update history" },
     institutions: {
